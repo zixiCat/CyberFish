@@ -40,6 +40,53 @@ test('GIF defaults use only documented low-effort image fields and validated ani
   }
 });
 
+test('verified origin chunks cover reinforce and monopoly completely, even with missing or partial provider clues', () => {
+  for (const [headword, expected] of [
+    ['reinforce', [['re-', 'again'], ['inforce', 'strengthen; older enforce']]],
+    ['monopoly', [['mono-', 'one'], ['-poly', 'selling; Greek pōlein']]],
+  ]) {
+    for (const wordParts of [undefined, null, 'A paragraph naming only some roots.',
+      { kind: 'origin', parts: [{ chunk: 're-', meaning: 'again' }, { chunk: 'force', meaning: 'strength' }] }]) {
+      const source = { ...word(headword), wordParts }; delete source.mnemonic;
+      const result = parseLearningResult(JSON.stringify(source), headword);
+      assert.deepEqual(result.wordParts.parts.map(part => [part.chunk, part.meaning]), expected);
+      assert.equal(result.wordParts.parts.map(part => part.chunk.replace(/-/g, '')).join(''), headword);
+      assert.ok(readLearningResult(JSON.stringify(result)));
+      assert.equal(result.scene, source.scene, 'image scene survives without a memory association');
+    }
+  }
+  assert.match(learningInstructions, /spell the ENTIRE headword/);
+  assert.match(learningInstructions, /Do not supply a separate mnemonic field/);
+});
+
+test('structured parts require every chunk/gloss and complete spelling; legacy or missing clues keep the result usable', () => {
+  const valid = { kind: 'morphology', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'feeling good' }] };
+  const source = { ...word(), headword: 'unhappy', wordParts: valid }; delete source.mnemonic;
+  assert.deepEqual(parseLearningResult(JSON.stringify(source), 'unhappy').wordParts, valid);
+  for (const wordParts of [undefined, null, 'un means not; happy means feeling good.',
+    { ...valid, parts: valid.parts.slice(0, 1) },
+    { ...valid, parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'hap', meaning: 'feeling good' }] },
+    { ...valid, parts: [{ chunk: 'un-', meaning: '' }, valid.parts[1]] },
+    { ...valid, parts: [{ chunk: 'un-', meaning: 'An overly long dictionary essay. '.repeat(5) }, valid.parts[1]] },
+  ]) {
+    for (const parse of [text => parseLearningResult(text, 'unhappy'), readLearningResult]) {
+      const result = parse(JSON.stringify({ ...source, wordParts, mnemonic: 'Legacy content stays hidden.' }));
+      assert.ok(result);
+      assert.equal(result.wordParts, null);
+      assert.equal(result.scene, source.scene);
+    }
+  }
+  const memoryAid = { ...source, wordParts: { ...valid, kind: 'mnemonic' } };
+  assert.equal(readLearningResult(JSON.stringify(memoryAid)).wordParts.kind, 'mnemonic');
+  const compound = { ...source, headword: 'well-known', wordParts: { kind: 'morphology', parts: [
+    { chunk: 'well-', meaning: 'to a high degree' }, { chunk: 'known', meaning: 'recognized' },
+  ] } };
+  assert.deepEqual(parseLearningResult(JSON.stringify(compound), 'well-known').wordParts, compound.wordParts);
+  assert.deepEqual(readLearningResult(JSON.stringify(compound)).wordParts, compound.wordParts);
+  assert.equal(parseLearningResult(JSON.stringify({ ...source, headword: 'constructor', wordParts: null }), 'constructor').wordParts, null);
+  assert.equal(readLearningResult('{"kind":"word","wordParts":'), null);
+});
+
 test('switching Flare to Sunburst keeps other choices and separates both persisted animation caches', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-model-'));
   const selected = { LEARN_IMAGE_MODEL: 'gpt-image-2.6-flare', LEARN_IMAGE_SIZE: '1024x1024',

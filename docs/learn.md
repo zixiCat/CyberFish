@@ -9,6 +9,19 @@ from reliable word parts. Chinese meaning/explanation is concealed until Reveal
 Chinese is activated and resets for each result. Streaming/loading/error states
 never render partial provider output.
 
+Word parts use structured `{kind, parts: [{chunk, meaning}]}` data rather than
+prose parsing. Chunks cover the complete spelling, and each gloss is at most
+eight words/60 characters. Origins and mnemonic-only spelling aids are labeled
+separately. Reviewed origin entries cover `reinforce` (`re-` + `inforce`) and
+`monopoly` (`mono-` + `-poly`, from Greek *pōlein*, to sell); sources are linked in
+the service's word-parts module. Incomplete or unavailable clues use a concise
+fallback without discarding the rest of the result. Old saved prose is never
+guessed into chunks; rerunning Learning supplies the new structure. No stored
+results are rewritten. Memory association and its note are no longer displayed
+or requested; legacy `mnemonic` data is accepted but hidden. GIF prompts keep
+using the independent `scene` field. Everyday examples render as a semantic
+list below their own heading, with a copy control for the whole list.
+
 The existing selection hotkey and manual requests use the same ordered SSE feed
 and busy lock. `#selection-assistant` and `#translation`, plus Alt+2 and Alt+3,
 route to `#learn`. Old REST translation endpoints remain compatible for existing

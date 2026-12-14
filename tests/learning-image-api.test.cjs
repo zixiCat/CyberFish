@@ -29,7 +29,8 @@ test('the real Images client uses supported fields, verifies model access, and n
   try {
     assert.equal((await checkImageAccess(config, options)).available, true);
     assert.equal(requests.at(-1).path, '/v1/models/gpt-image-2.6-sunburst');
-    assert.deepEqual(await generateMemoryGif(config, options, word(), new AbortController().signal), gif());
+    const withoutAssociation = word(); delete withoutAssociation.mnemonic;
+    assert.deepEqual(await generateMemoryGif(config, options, withoutAssociation, new AbortController().signal), gif());
     const sent = requests.at(-1).body;
     assert.equal(sent.model, 'gpt-image-2.6-sunburst');
     assert.equal(sent.complexity, 'low'); assert.equal(sent.quality, 'low');

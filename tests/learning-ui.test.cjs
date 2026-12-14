@@ -49,6 +49,49 @@ test('Chinese text is absent initially, reveals accessibly, hides again, and a n
   assert.ok(JSON.stringify(f.render()).includes('No correction needed.'));
 });
 
+test('word chunks render bold with separate short glosses and plus signs; examples are a semantic list', async () => {
+  for (const headword of ['reinforce', 'monopoly']) {
+    const result = { ...word(headword), examples: ['First practical example.', 'A longer second example that should wrap on a narrow window.'] };
+    const fixture = resultFixture(result), tree = fixture.render();
+    const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Word parts');
+    assert.deepEqual(nodes(parts).filter(node => node.type === 'strong').map(node => node.props.children), result.wordParts.parts.map(part => part.chunk));
+    assert.equal(nodes(parts).filter(node => node.type === 'span' && node.props.children === '+').length, 1);
+    for (const part of result.wordParts.parts) assert.ok(JSON.stringify(parts).includes(part.meaning));
+    assert.ok(!JSON.stringify(tree).includes('Memory association'));
+    assert.ok(!JSON.stringify(tree).includes(result.mnemonic));
+    assert.ok(!JSON.stringify(tree).includes('not a claim about word origins'));
+    assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, headword);
+    const examples = nodes(tree).find(node => node.props?.['aria-label'] === 'Everyday examples');
+    assert.equal(nodes(examples).find(node => node.type === 'h3').props.children, 'Everyday examples');
+    assert.deepEqual(nodes(examples).filter(node => node.type === 'li').map(node => node.props.children), result.examples);
+    assert.equal(nodes(examples).filter(node => node.type === 'ul').length, 1);
+    await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy everyday examples').props.onClick();
+    assert.equal(fixture.copied(), result.examples.join('\n'));
+    await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy word parts').props.onClick();
+    assert.equal(fixture.copied(), result.wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '));
+  }
+});
+
+test('legacy prose and absent parts never become guessed chunks or a memory-association section', () => {
+  const wordParts = load(compiled('word-parts.ts'), { require });
+  const parser = load(compiled('learning-result.ts'), { require: name => {
+    if (name === './word-parts') return wordParts;
+    throw new Error('Unexpected import: ' + name);
+  } });
+  for (const content of [undefined, null, 'From Greek monos and polein.']) {
+    const result = parser.readLearningResult(JSON.stringify({ ...word('monopoly'), wordParts: content }));
+    assert.ok(result);
+    const tree = resultFixture(result).render();
+    assert.equal(nodes(tree).filter(node => node.type === 'strong').length, 0);
+    assert.ok(JSON.stringify(tree).includes('No reliable breakdown available.'));
+    assert.ok(!JSON.stringify(tree).includes('From Greek monos'));
+    assert.ok(!JSON.stringify(tree).includes('Memory association'));
+    assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, 'monopoly');
+  }
+  const memoryAid = { ...word(), wordParts: { ...word().wordParts, kind: 'mnemonic' } };
+  assert.ok(JSON.stringify(resultFixture(memoryAid).render()).includes(' (memory aid)'));
+});
+
 function imageHookFixture() {
   const effects = [], refs = [], pending = [], requests = [], streams = [];
   let effectIndex, refIndex, stateIndex, currentState;

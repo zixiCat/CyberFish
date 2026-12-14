@@ -43,10 +43,27 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
         {result.kind === 'word' && <MemoryGif entryId={entryId} word={result.headword} />}
       </div>
       <section className="flex flex-col gap-2.5 border-t border-(--app-border) pt-5" aria-label="Memory clues">
-        {result.wordParts && row('Word parts', result.wordParts)}
-        {row('Memory association', result.mnemonic)}
-        <p className="m-0 text-(--app-text-secondary)">A memory association is a creative aid, not a claim about word origins.</p>
-        {row('Everyday examples', result.examples.join('\n'))}
+        {result.kind === 'word' && <div className="flex items-start gap-2.5">
+          <div className="min-w-0 flex-1" aria-label="Word parts">
+            <span className="font-medium">Word parts{result.wordParts?.kind === 'origin' ? ' (origin)' : result.wordParts?.kind === 'mnemonic' ? ' (memory aid)' : ''}: </span>
+            {result.wordParts ? result.wordParts.parts.map((part, index) => <span key={index} className="inline-block max-w-full align-top wrap-anywhere">
+              {index > 0 && <span className="mx-1.25">+</span>}
+              <strong>{part.chunk}</strong> ({part.meaning})
+            </span>) : <span>No reliable breakdown available.</span>}
+          </div>
+          {result.wordParts && <Button type="text" size="small" className="shrink-0" aria-label="Copy word parts" icon={<Copy size={14} />}
+            onClick={() => void copy(result.wordParts!.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '))} />}
+        </div>}
+        <div className="flex items-start gap-2.5">
+          <section className="min-w-0 flex-1" aria-label="Everyday examples">
+            <h3 className="m-0 text-sm font-medium">Everyday examples</h3>
+            <ul className="m-0 mt-1.25 list-disc space-y-1.25 pl-5 leading-6">
+              {result.examples.map((example, index) => <li key={index} className="wrap-anywhere">{example}</li>)}
+            </ul>
+          </section>
+          <Button type="text" size="small" className="shrink-0" aria-label="Copy everyday examples" icon={<Copy size={14} />}
+            onClick={() => void copy(result.examples.join('\n'))} />
+        </div>
         {row('Contrast', result.contrast)}
       </section>
       <div className="flex flex-col items-start gap-2.5">

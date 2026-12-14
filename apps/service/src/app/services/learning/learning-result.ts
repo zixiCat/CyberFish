@@ -1,5 +1,6 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { readWordParts, wordPartsSchema } from './word-parts';
 
 const text = Type.String({ minLength: 1, maxLength: 4000 });
 const optionalText = Type.Union([text, Type.Null()]);
@@ -7,7 +8,8 @@ export const learningResultSchema = Type.Object({
   kind: Type.Union([Type.Literal('word'), Type.Literal('sentence'), Type.Literal('interpretation')]),
   headword: text, ipa: optionalText, correction: optionalText,
   suggestion: text, casual: text, similar: Type.Array(text, { maxItems: 5 }),
-  simple: text, explanation: text, wordParts: optionalText, mnemonic: text,
+  simple: text, explanation: text, wordParts: Type.Union([wordPartsSchema, Type.Null()]),
+  mnemonic: Type.Optional(text), // Accept older saved results; no longer requested or displayed.
   examples: Type.Array(text, { minItems: 1, maxItems: 4 }), contrast: text, scene: text,
   chinese: Type.Object({ meaning: text, explanation: text }, { additionalProperties: false }),
 }, { additionalProperties: false });
@@ -17,6 +19,11 @@ export function parseLearningResult(output: string, input: string): LearningResu
   let result: unknown;
   try { result = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1')); }
   catch { throw new Error('Learn returned an unreadable result. Try again.'); }
+  if (result && typeof result === 'object' && 'headword' in result && typeof result.headword === 'string') {
+    const raw = result as Record<string, unknown>;
+    // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
+    raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword) : null;
+  }
   if (!Value.Check(learningResultSchema, result)) throw new Error('Learn returned an incomplete result. Try again.');
   // Chinese is confined to the explicitly concealed object, never streamed into English clues.
   const { chinese: _chinese, ...english } = result;
@@ -35,7 +42,7 @@ kind (word|sentence|interpretation), headword (English word or short English sum
 ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
-wordParts (reliable morphology only, otherwise null), mnemonic (a vivid memory association),
+wordParts (null, or {kind: morphology|origin|mnemonic, parts: [{chunk, meaning}, ...]}),
 examples (1-4 practical English uses), contrast (a useful opposite or easily confused word),
 scene (one simple visual action that demonstrates this word's specific meaning and can loop),
 chinese: {meaning: Simplified Chinese meaning/translation, explanation: Simplified Chinese explanation}.
@@ -44,7 +51,15 @@ Do not put Chinese in examples, parentheses or other English fields.
 Never fabricate a correction for an already correct word or sentence. A synonym or style preference
 is a suggestion, not a correction. Keep an unchanged correct word's correction null.
 Do not invent etymology. Word parts must be established morphology, not invented syllable meanings.
-If unsure, set wordParts null. Label creative memory associations as mnemonics, never as etymology.
+Give 2-6 short spelling-aligned chunks, each with a plain English gloss of at most 8 words/60 characters.
+Chunks must join in order to spell the ENTIRE headword, ignoring boundary hyphens. Include every
+meaningful prefix, base and suffix; do not skip letters or supply a paragraph about unnamed roots.
+Use kind morphology for current word formation, origin for historical roots, mnemonic only for an
+explicit spelling memory aid, never presented as historical fact. Do not force a split when unsure:
+use null for words without a useful reliable breakdown. Do not supply a separate mnemonic field.
+Origin examples: reinforce = re- (again) + inforce (strengthen; older enforce), not re- + force
+with the letters in missing, and not a historical claim that in- simply means into here.
+Monopoly = mono- (one) + -poly (selling; Greek pōlein). This ending does NOT mean many.
 For reinforce, a strengthening scene may show braces supporting a weak bridge. For monopoly,
 show one seller controlling all stalls. Use the actual submitted word and meaning, not these examples
 for every word. For ambiguous or unintelligible text, explain uncertainty rather than inventing facts.

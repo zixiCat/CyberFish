@@ -2,7 +2,9 @@ const word = (headword = 'reinforce') => ({
   kind: 'word', headword, ipa: '/ˌriːɪnˈfɔːrs/', correction: null,
   suggestion: `Use ${headword} in a practical example.`, casual: 'Make it stronger.',
   similar: ['strengthen', 'support'], simple: headword === 'monopoly' ? 'Control by a single seller.' : 'Make something stronger.',
-  explanation: 'Add support so something holds up better.', wordParts: null,
+  explanation: 'Add support so something holds up better.', wordParts: headword === 'monopoly'
+    ? { kind: 'origin', parts: [{ chunk: 'mono-', meaning: 'one' }, { chunk: '-poly', meaning: 'selling; Greek pōlein' }] }
+    : { kind: 'origin', parts: [{ chunk: 're-', meaning: 'again' }, { chunk: 'inforce', meaning: 'strengthen; older enforce' }] },
   mnemonic: 'Picture a bridge gaining extra braces.', examples: ['Reinforce the bridge with steel.'],
   contrast: 'Weaken means to make less strong.', scene: 'Braces slide under a bridge and make it steady, then reset.',
   chinese: { meaning: '\u52a0\u56fa', explanation: '\u589e\u5f3a\u652f\u6301\uff0c\u4f7f\u5b83\u66f4\u575a\u56fa\u3002' },
