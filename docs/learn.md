@@ -48,8 +48,9 @@ result exists, using the existing Assistant API connection. Default settings:
 | Frame delay | 200 ms (5 fps; 1.8-second loop) | 200, 250, 500 ms |
 | Output/count/background | GIF / one / opaque | fixed for this feature |
 
-The prompt requests an original Japanese anime-style GIF with tapered ink lines,
-two-tone cel shading, expressive key poses and a simple painted background.
+The prompt requests an original Japanese anime-style GIF with full-color manga
+artwork in every frame. It calls for tapered ink lines, crisp cel shading,
+warm light, cool colored shadows, expressive key poses and a painted background.
 Characters appear only when they help convey the word. One compact
 square scene illustrates the specific word and meaning with actual subject
 motion and a stationary camera. Automatic sizing avoids
@@ -91,7 +92,7 @@ No automatic generation retry runs after failure; Retry is explicit. Disconnects
 do not duplicate shared work. New results detach old listeners and reject late
 events. Service shutdown aborts pending work. Secrets never go to the browser or
 cache metadata. Settings persist through the existing revision/token-protected
-settings store. Changes take effect after an app restart. The v3 anime prompt
+settings store. Changes take effect after an app restart. The v4 full-color manga prompt
 uses a separate cache key so earlier illustrations stay available at their
 original URLs until normal eviction. No bulk regeneration or cache reset occurs.
 Explicit saved image choices are respected.

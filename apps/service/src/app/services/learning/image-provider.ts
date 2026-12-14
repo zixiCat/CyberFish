@@ -25,12 +25,16 @@ export async function checkImageAccess(config: Connection, options: LearningImag
 }
 
 export const memoryGifPrompt = (result: LearningResult) => `Create a compact square animated GIF in an original hand-drawn Japanese anime style for an English learner.
+Every frame should look like a full-color manga illustration brought to life in a modern Japanese TV anime.
 Word: ${JSON.stringify(result.headword)}. Meaning: ${JSON.stringify(result.simple)}.
 Scene: ${JSON.stringify(result.scene)}.
 Depict this specific meaning with real subject motion, not camera panning, zooming, a slide show or a still.
-Use clean tapered ink lines, two-tone cel shading, bright highlights and a simple painted background.
-Use a cohesive color palette and bold silhouettes that read clearly at 240 pixels.
-If a character helps convey the word, give them an original design and expressive gestures.
+Draw fine tapered ink contours and crisp cel shading with distinct shadow shapes. Use luminous colors,
+warm light, cool colored shadows and bright edge highlights against a softly painted setting.
+Keep the palette consistent and silhouettes clear at 240 pixels. Avoid monochrome panels, generic
+flat vector cartoons, thick uniform outlines and dot eyes.
+If a character helps convey the word, use expressive detailed irises with catchlights, layered locks
+of hair with grouped highlights, and natural proportions. Let the gesture carry the action.
 Keep object-focused scenes about the objects. Avoid crowds, visual noise and photorealism.
 Animate one meaningful action with distinct key poses, anticipation and follow-through.
 Keep object shapes, proportions, lighting and camera position consistent throughout the loop.

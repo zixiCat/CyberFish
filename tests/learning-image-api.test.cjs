@@ -39,6 +39,8 @@ test('the real Images client uses supported fields, verifies model access, and n
     for (const forbidden of ['reasoning', 'reasoning_effort', 'stream', 'partial_images', 'output_compression']) assert.equal(sent[forbidden], undefined);
     assert.match(sent.prompt, /reinforce/); assert.match(sent.prompt, /real subject motion/);
     assert.match(sent.prompt, /Japanese anime style/);
+    assert.match(sent.prompt, /full-color manga/);
+    assert.match(sent.prompt, /colored shadows/);
     assert.match(sent.prompt, /cel shading/);
     assert.ok(sent.prompt.includes(withoutAssociation.scene));
     assert.ok(sent.prompt.includes(withoutAssociation.simple));

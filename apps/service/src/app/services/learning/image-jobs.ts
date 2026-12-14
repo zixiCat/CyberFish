@@ -16,7 +16,7 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
   const validKey = (key: string) => /^[a-f0-9]{64}$/.test(key);
   const file = (key: string, preview: boolean) => path.join(root, key + (preview ? '.preview.gif' : '.gif'));
   const start = (options: LearningImageOptions, result: LearningResult, provider: string, retry = false): ImageJob => {
-    const key = createHash('sha256').update(JSON.stringify(['learn-gif-v3', provider, options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify(['learn-gif-v4', provider, options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
     const existing = jobs.get(key);
     if (existing && (existing.state.phase !== 'error' || !retry)) return existing;
     if (controllers.size >= 2) throw new Error('Two memory GIFs are already generating. Retry after one finishes.');

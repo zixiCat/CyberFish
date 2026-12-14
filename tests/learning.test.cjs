@@ -242,10 +242,10 @@ test('identical concurrent word/meaning requests share one job and completed GIF
   } finally { release?.(); await jobs.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('anime GIFs use a separate cache from both earlier styles even with identical image settings', async () => {
+test('full-color manga GIFs use a separate cache from earlier styles even with identical image settings', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-recipe-'));
   const options = readLearningImageOptions({}), result = word();
-  const oldKeys = ['learn-gif-v1', 'learn-gif-v2'].map(version => createHash('sha256')
+  const oldKeys = ['learn-gif-v1', 'learn-gif-v2', 'learn-gif-v3'].map(version => createHash('sha256')
     .update(JSON.stringify([version, 'fixture', options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex'));
   for (const key of oldKeys) await writeFile(path.join(root, key + '.gif'), gif());
   let generations = 0;
