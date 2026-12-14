@@ -9,7 +9,9 @@ const resultCode = compiled('learn-result.tsx');
 const hookCode = compiled('use-memory-gif.ts');
 const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
 const load = (code, context) => { const module = { exports: {} }; vm.runInNewContext(code, { module, exports: module.exports, ...context }); return module.exports; };
-const partsModule = load(compiled('word-parts.ts'), { require });
+const partsModule = load(compiled('word-parts.ts'), {
+  require: require('node:module').createRequire(require.resolve('../apps/web/src/app/features/learn/word-parts.ts')),
+});
 const { readLearningResult } = load(compiled('learning-result.ts'), { require: name => {
   if (name === './word-parts') return partsModule;
   throw new Error(name);
@@ -158,13 +160,8 @@ test('non-word results omit the entire examples list and copy action even with s
 });
 
 test('legacy prose and absent parts never become guessed chunks or a memory-association section', () => {
-  const wordParts = load(compiled('word-parts.ts'), { require });
-  const parser = load(compiled('learning-result.ts'), { require: name => {
-    if (name === './word-parts') return wordParts;
-    throw new Error('Unexpected import: ' + name);
-  } });
   for (const content of [undefined, null, 'From Greek monos and polein.']) {
-    const result = parser.readLearningResult(JSON.stringify({ ...word('monopoly'), wordParts: content }));
+    const result = readLearningResult(JSON.stringify({ ...word('monopoly'), wordParts: content }));
     assert.ok(result);
     const tree = resultFixture(result).render();
     assert.deepEqual(nodes(tree).filter(node => node.type === 'strong').map(node => node.props.children), ['mono-', '-poly']);
@@ -203,6 +200,26 @@ test('compact etymology follows explanation directly and removed sections stay a
       assert.equal(fixture.copied(), 'correct (make right) + ion (action or result)');
     }
   }
+});
+
+test('hypothetical renders one labeled inline guide and copies the meaning with the bold parts', async () => {
+  const fixture = resultFixture({ ...word('hypothetical'), wordParts: null });
+  const tree = fixture.render();
+  const row = copyTarget(tree, 'etymology');
+  assert.equal(row.type, 'span');
+  assert.deepEqual(nodes(row).filter(n => n.type === 'strong').map(n => n.props.children), ['hypo-', '-thet-', '-ical']);
+  assert.equal(nodes(row).filter(n => n.props?.children === '+').length, 2);
+  const plain = node => typeof node === 'string' ? node : Array.isArray(node)
+    ? node.map(plain).join('') : node?.props ? plain(node.props.children) : '';
+  const expected = 'Root guide · hypo- (under) + -thet- (put/place) + -ical (relating to) → based on a supposition';
+  assert.equal(plain(row).replaceAll('\u00a0', ' '), 'Etymology: ' + expected);
+  await row.props.onClick(click);
+  assert.equal(fixture.copied(), expected);
+  assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
+  assert.doesNotMatch(JSON.stringify(tree), /How to remember|Memory association|Contrast|No established origin/i);
+  const opaque = resultFixture({ ...word('qux'), wordParts: null }).render();
+  assert.equal(copyTarget(opaque, 'etymology'), undefined);
+  assert.match(plain(opaque), /No reliable split/);
 });
 
 test('approval gains useful etymology in old results; the GIF is last even after Chinese is revealed', async () => {

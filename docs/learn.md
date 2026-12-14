@@ -9,20 +9,28 @@ line with its bold chunks and short glosses. Chinese meaning/explanation is conc
 Chinese is activated and resets for each result. Streaming/loading/error states
 never render partial provider output.
 
-Etymology uses structured `{kind, parts: [{chunk, meaning}], origin?}` data rather than
-prose parsing. Chunks cover the complete spelling, and each gloss is at most
-eight words/60 characters. Origins and mnemonic-only spelling aids are labeled
-separately. Reviewed entries cover `reinforce` (`re-` + `inforce`),
-`monopoly` (`mono-` + `-poly`, from Greek *pōlein*, to sell), and `approval`
-(`approv-` + `-al`, with the silent e dropped). Approval additionally explains
-approve's historical root and its connection with prove. Reviewed entries enrich legacy results too.
-Unreviewed old prose is never guessed into roots. Server/client contract tests
-keep reviewed entries aligned. No stored results are rewritten. Legacy
+Etymology uses structured `{kind, parts: [{chunk, meaning}], sense?, origin?}` data.
+Each gloss has at most eight words and 60 characters. The optional arrow
+connects the parts to the meaning of the whole word. A **Root guide** is a
+teaching breakdown. For example, **hypo-** (under) + **-thet-** (put/place) +
+**-ical** (relating to) → based on a supposition. The word comes from
+[Greek](https://www.ahdictionary.com/word/search.html?q=hypothetical).
+The chunks illustrate the [root connection](https://www.etymonline.com/word/hypothetical)
+without claiming a sequence of English derivations.
+
+The service and browser share `shared/learning/word-parts.cjs`. They normalize
+boundary hyphens, whitespace and gloss fields before checking the spelling.
+A supplied base can lose a final e or change y to i only if the resulting
+parts spell the entire word. Reviewed words and selected families can fill
+missing parts on older snapshots. A suffix alone is insufficient evidence.
+Opaque words keep a short uncertainty message. Old prose is never split.
+Each new lookup requests fresh text. Reading a snapshot leaves the saved
+data and the separate GIF cache intact. Legacy
 `mnemonic`, `remember` and `contrast` fields are accepted but hidden and no longer
 requested. GIF prompts keep using the independent `scene` field.
 Click a field or focus it and press Enter or Space to copy its value. The IPA
-and audio control are independent. Etymology copies the glossed parts and any
-origin note. Only word results show Examples. Clicking the heading or any
+and audio control are independent. Etymology copies the guide label, glossed
+parts, combined meaning and any origin note. Only word results show Examples. Clicking the heading or any
 bullet copies the whole list, one example per line. Sentence and interpretation
 results ignore examples in saved data. Selecting text, dragging and long presses leave the
 clipboard alone.

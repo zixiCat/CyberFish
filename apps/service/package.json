@@ -1,6 +1,6 @@
 {
   "name"   : "@cyber-fish/service",
-  "version": "2.3.9",
+  "version": "2.3.10",
   "private": true,
   "nx"     : {
     "targets": {
@@ -15,7 +15,10 @@
           "bundle"        : false,
           "main"          : "apps/service/src/main.ts",
           "tsConfig"      : "apps/service/tsconfig.app.json",
-          "assets"        : [{ "input": "apps/service/src/assets", "glob": "**/*", "output": "apps/service/src/assets" }],
+          "assets"        : [
+            { "input": "apps/service/src/assets", "glob": "**/*", "output": "apps/service/src/assets" },
+            { "input": "shared/learning", "glob": "*.cjs", "output": "shared/learning" }
+          ],
           "esbuildOptions": { "sourcemap": true, "outExtension": {".js": ".js"} }
         },
         "configurations"      : {

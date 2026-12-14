@@ -25,7 +25,7 @@ export const buildSelectionAssistantPrompts = (
     systemPrompt: [
       'You are a translation and sentence-optimization assistant.',
       'This tool is not for open-ended chat or multi-turn conversation.',
-      'Answer only from the provided text.',
+      'Study only the provided text. Use established language knowledge to explain its words and roots.',
       'Keep the response concise and immediately reusable.',
     ].join('\n'),
     userPrompt: renderPromptTemplate(promptTemplate, selectedText),

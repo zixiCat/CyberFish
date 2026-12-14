@@ -80,6 +80,64 @@ test('verified origin chunks cover reinforce and monopoly completely, even with 
   assert.match(learningInstructions, /Do not supply a separate mnemonic field/);
 });
 
+test('hypothetical has a complete teaching guide on fresh and legacy lookups without changing the saved input', () => {
+  const expected = { kind: 'guide', sense: 'based on a supposition', parts: [
+    { chunk: 'hypo-', meaning: 'under' }, { chunk: '-thet-', meaning: 'put/place' },
+    { chunk: '-ical', meaning: 'relating to' },
+  ] };
+  for (const wordParts of [undefined, null, 'No established origin supplied.', { kind: 'origin', parts: expected.parts.slice(0, 2) }]) {
+    const source = { ...word('Hypothetical'), wordParts };
+    const raw = JSON.stringify(source);
+    const server = parseLearningResult(raw, source.headword);
+    for (const result of [server, readLearningResult(raw), readLearningResult(JSON.stringify(server))]) {
+      assert.deepEqual(result.wordParts, expected);
+      assert.equal(result.scene, source.scene);
+      assert.deepEqual(result.examples, source.examples);
+    }
+    assert.equal(JSON.stringify(source), raw);
+  }
+});
+
+test('normalize structured glosses, boundary dashes and regular spelling changes beyond the reviewed entries', () => {
+  for (const [headword, kind, chunks, glosses, expected] of [
+    ['biography', 'guide', [' bio‑ ', '−graphy'], ['life', 'writing'], ['bio-', '-graphy']],
+    ['unusable', 'morphology', ['un-', 'use', '-able'], ['not', 'put to work', 'can be'], ['un-', 'us-', '-able']],
+    ['laziness', 'morphology', ['lazy', '-ness'], ['avoiding work', 'state of being'], ['lazi-', '-ness']],
+    ['well‑known', 'morphology', ['well', 'known'], ['widely', 'recognized'], ['well', 'known']],
+  ]) {
+    const wordParts = {
+      kind: kind.toUpperCase(), origin: null, sense: '   a   short   explanation   ',
+      parts: chunks.map((part, i) => ({ part, gloss: ' ' + glosses[i] + ' ', extra: 'ignored' })),
+    };
+    const raw = JSON.stringify({ ...word(headword), wordParts });
+    const server = parseLearningResult(raw, headword);
+    for (const result of [server, readLearningResult(raw), readLearningResult(JSON.stringify(server))]) {
+      assert.deepEqual(result.wordParts, {
+        kind, sense: 'a short explanation', parts: expected.map((chunk, i) => ({ chunk, meaning: glosses[i] })),
+      });
+    }
+  }
+});
+
+test('fallback combines only reviewed forms and never makes a split by suffix or prefix alone', () => {
+  for (const [headword, expected] of [
+    ['hypothetically', ['hypo-', '-thet-', '-ical', '-ly']], ['hypothesis', ['hypo-', 'thesis']],
+    ['photosynthesis', ['photo-', 'synthesis']], ['careful', ['care', '-ful']],
+    ['careless', ['care', '-less']], ['kindness', ['kind', '-ness']],
+    ['business', null], ['recover', null], ['resign', null], ['union', null], ['quxness', null],
+  ]) {
+    const raw = JSON.stringify({ ...word(headword), wordParts: null });
+    for (const result of [parseLearningResult(raw, headword), readLearningResult(raw)]) {
+      assert.deepEqual(result.wordParts?.parts.map(part => part.chunk) ?? null, expected);
+    }
+  }
+  for (const kind of ['sentence', 'interpretation']) {
+    const raw = JSON.stringify({ ...sentence(), kind, headword: 'hypothetical' });
+    assert.equal(parseLearningResult(raw, 'if this happens').wordParts, null);
+    assert.equal(readLearningResult(raw).wordParts, null);
+  }
+});
+
 test('structured parts require every chunk/gloss and complete spelling; legacy or missing clues keep the result usable', () => {
   const valid = { kind: 'morphology', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'feeling good' }] };
   const source = { ...word(), headword: 'unhappy', wordParts: valid }; delete source.mnemonic;
@@ -88,6 +146,8 @@ test('structured parts require every chunk/gloss and complete spelling; legacy o
     { ...valid, parts: valid.parts.slice(0, 1) },
     { ...valid, parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'hap', meaning: 'feeling good' }] },
     { ...valid, parts: [{ chunk: 'un-', meaning: '' }, valid.parts[1]] },
+    { ...valid, parts: [{ chunk: 'un-', meaning: 'unknown' }, valid.parts[1]] },
+    { ...valid, parts: [{ chunk: 'un-', meaning: 'not \u4e0d' }, valid.parts[1]] },
     { ...valid, parts: [{ chunk: 'un-', meaning: 'An overly long dictionary essay. '.repeat(5) }, valid.parts[1]] },
   ]) {
     for (const parse of [text => parseLearningResult(text, 'unhappy'), readLearningResult]) {

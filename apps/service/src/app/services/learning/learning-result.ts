@@ -48,7 +48,7 @@ kind (word|sentence|interpretation), headword (English word or short English sum
 ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
-wordParts (null, or {kind: morphology|origin|mnemonic, parts: [{chunk, meaning}, ...]}),
+wordParts (null, or {kind: morphology|origin|guide, parts: [{chunk, meaning}, ...], sense: string}),
 examples (1-4 practical English uses for a word only, [] for sentence or interpretation),
 scene (one simple visual action that demonstrates this word's specific meaning and can loop),
 chinese: {meaning: Simplified Chinese meaning/translation, explanation: Simplified Chinese explanation}.
@@ -56,19 +56,21 @@ All fields outside chinese MUST contain English only, with IPA symbols permitted
 Do not put Chinese in examples, parentheses or other English fields.
 Never fabricate a correction for an already correct word or sentence. A synonym or style preference
 is a suggestion, not a correction. Keep an unchanged correct word's correction null.
-Do not invent etymology. Word parts must be established morphology, not invented syllable meanings.
+Do not invent etymology. For each word, look for useful parts before returning null.
+Prefer a transparent base with affixes or a compound (morphology). For borrowed words,
+use documented historical components (origin) or a spelling-aligned teaching breakdown
+based on real roots (guide). A guide explains the meaning without implying that English
+formed the word directly from these pieces. Do not assign meanings to arbitrary syllables.
 Give 2-6 short spelling-aligned chunks, each with a plain English gloss of at most 8 words/60 characters.
-Chunks must join in order to spell the ENTIRE headword, ignoring boundary hyphens. Include every
-meaningful prefix, base and suffix; do not skip letters or supply a paragraph about unnamed roots.
-Use kind morphology for current word formation, origin for historical roots, mnemonic only for an
-explicit spelling memory aid, never presented as historical fact. Do not force a split when unsure:
-use null for words without a useful reliable breakdown. Do not supply a separate mnemonic field.
-The UI calls this Etymology: distinguish current formation (kind morphology) from historical origins
-(kind origin). An optional origin string (at most 240 characters) may explain a genuine spelling change
-or link to historical roots. For example, approval is approv- (approve; accept as good) + -al (act or result):
-approve drops its final e. Approve comes via French from Latin approbare, ad- + probare (test/prove).
-Do not fabricate ap + prov as independent English morphemes just to match spelling.
-For words with uncertain origins, use practical examples to illustrate common usage.
+Use the surface spelling in chunk and explain the base in meaning, e.g. happi- (happy) + -ness (state of being).
+Check that the chunks spell the ENTIRE headword in order ignoring boundary hyphens. Include the
+prefix, base and suffix when meaningful. If a split fails this check, try a simpler reliable split.
+Use sense for the concise combined meaning in this context (at most 14 words/100 characters).
+Example for hypothetical: {"kind":"guide","parts":[{"chunk":"hypo-","meaning":"under"},
+{"chunk":"-thet-","meaning":"put/place"},{"chunk":"-ical","meaning":"relating to"}],"sense":"based on a supposition"}.
+For an opaque word or an ambiguous split with no clear sense, use null. Never infer re- + sign
+from resign meaning quit. Use null for sentence and interpretation. Do not supply a separate mnemonic field.
+Approval is approv- (approve) + -al (act or result), with final e dropped. Do not invent ap + prov.
 Origin examples: reinforce = re- (again) + inforce (strengthen; older enforce), not re- + force
 with the letters in missing, and not a historical claim that in- simply means into here.
 Monopoly = mono- (one) + -poly (selling; Greek pōlein). This ending does NOT mean many.

@@ -21,8 +21,10 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const examples = result.kind === 'word' && result.examples.length > 0
     ? copyText('examples', result.examples.join('\n')) : null;
   const { wordParts } = result;
+  const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : wordParts?.kind === 'mnemonic' ? 'Spelling aid: ' : '';
+  const sense = wordParts?.sense ? ` → ${wordParts.sense}` : '';
   const etymology = wordParts && copyText('etymology', [
-    wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '), wordParts.origin,
+    qualifier + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
   ].filter(Boolean).join('\n'));
   const row = (label: string, text: string) => <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
@@ -48,11 +50,12 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
         {result.kind === 'word' && <div aria-label="Etymology">
           <span {...etymology}>
             <span className="font-medium">Etymology: </span>
-            {wordParts?.kind === 'mnemonic' && <span>Spelling aid: </span>}
+            {qualifier}
             {wordParts ? wordParts.parts.map((part, index) => <span key={index}>
               {index > 0 && <> <span>+</span>&nbsp;</>}
               <strong>{part.chunk}</strong>&nbsp;({part.meaning})
-            </span>) : <span>No established origin supplied.</span>}
+            </span>) : <span>No reliable split for this meaning.</span>}
+            {sense}
             {wordParts?.origin && <span> — {wordParts.origin}</span>}
           </span>
         </div>}

@@ -23,6 +23,7 @@ let provider;
 let config;
 const requests = [];
 let providerMode = 'success';
+let learningReply;
 
 test('assistant and translation share OpenAI defaults while retaining explicit feature overrides', () => {
   const defaults = readSelectionAssistantConfig({});
@@ -51,6 +52,12 @@ test('the production build includes the default assistant prompt at its runtime 
   const prompt = files.find((file) => path.basename(file.input) === 'selection-assistant.prompt.md');
   assert.ok(prompt, 'The built assistant needs its default prompt even without a custom prompt path.');
   assert.equal(prompt.output, path.join(output, 'apps/service/src/assets/selection-assistant.prompt.md'));
+  const helper = files.find(file => path.basename(file.input) === 'word-parts.cjs');
+  assert.equal(helper?.output, path.join(output, 'shared/learning/word-parts.cjs'));
+  const { userPrompt } = buildSelectionAssistantPrompts(prompt.input, 'hypothetical');
+  assert.match(userPrompt, /hypothetical/);
+  assert.match(userPrompt, /JSON/);
+  assert.doesNotMatch(userPrompt, /Markdown only/);
 });
 
 before(async () => {
@@ -72,7 +79,7 @@ before(async () => {
     emit('response.created', { response: result });
     emit('response.reasoning_summary_text.delta', { delta: 'Ignored reasoning text' });
     if (providerMode !== 'empty') {
-      for (const delta of providerMode === 'learning' ? [JSON.stringify(require('./fixtures/learning.cjs').word())] : ['Hello', ' from the assistant.']) {
+      for (const delta of providerMode === 'learning' ? [JSON.stringify(learningReply)] : ['Hello', ' from the assistant.']) {
         emit('response.output_text.delta', { delta, item_id: 'msg_fixture', output_index: 0, content_index: 0 });
       }
     }
@@ -268,6 +275,7 @@ test('the existing live feed delivers selection results and snapshots for later 
 });
 
 test('the registered hotkey still captures text and uses the same busy guard as manual submissions', async () => {
+  const { word } = require('./fixtures/learning.cjs');
   providerMode = 'learning';
   const shortcutsPath = require.resolve('../apps/service/src/app/automation/selection-shortcuts/index.ts');
   const previous = require.cache[shortcutsPath];
@@ -296,6 +304,28 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     const event = { keycode: hotkey.keycode, ctrlKey: false, altKey: true, shiftKey: true, metaKey: false };
     onKeyDown({ ...event, altKey: false });
     assert.equal(app.selectionAssistant.getSnapshot().entry, null);
+
+    // Repeating the same lookup must replace the incomplete snapshot without
+    // a background request or a separate etymology generation.
+    const before = requests.length;
+    learningReply = { ...word('biography'), wordParts: null };
+    const first = app.selectionAssistant.run('biography');
+    await first.completion;
+    const stale = app.selectionAssistant.getSnapshot().entry;
+    assert.equal(JSON.parse(stale.outputText).wordParts, null);
+    learningReply.wordParts = { kind: 'guide', sense: 'an account of a life', parts: [
+      { chunk: 'bio‑', meaning: 'life' }, { chunk: '‑graphy', meaning: 'writing' },
+    ] };
+    const next = app.selectionAssistant.run('biography');
+    await next.completion;
+    const fresh = app.selectionAssistant.getSnapshot().entry;
+    assert.notEqual(fresh.id, stale.id);
+    assert.equal(JSON.parse(fresh.outputText).wordParts.sense, 'an account of a life');
+    assert.equal(JSON.parse(stale.outputText).wordParts, null);
+    assert.equal(requests.length, before + 2);
+    assert.match(requests.at(-1).instructions, /spelling-aligned teaching breakdown/);
+
+    learningReply = word();
     const complete = new Promise((resolve) => {
       const unsubscribe = app.selectionAssistant.subscribe((entry) => {
         if (entry.status === 'complete' || entry.status === 'error') { unsubscribe(); resolve(entry); }
