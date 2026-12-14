@@ -5,7 +5,7 @@ import { apiBaseUrl } from '../../api-base-url';
 
 interface MemoryGifState {
   phase: 'loading' | 'complete' | 'error'; message: string;
-  url?: string; previewUrl?: string; frames?: number;
+  url?: string; previewUrl?: string; frames?: number; width?: number; height?: number; durationMs?: number;
 }
 const mediaUrl = (value: unknown) => typeof value === 'string' && /^\/learn\/images\/[a-f0-9]{64}(?:\.preview)?\.gif$/.test(value)
   ? `${apiBaseUrl}${value}` : undefined;

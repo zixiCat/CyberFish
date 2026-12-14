@@ -7,6 +7,8 @@ export function inspectLearningGif(bytes: Buffer) {
   const prefix = bytes.subarray(0, offset);
   const frames: Buffer[] = [];
   let first: Buffer | undefined;
+  let graphicControl: Buffer | undefined;
+  let durationMs = 0;
   const need = (length: number) => { if (offset + length > bytes.length) throw new Error('The generated GIF is truncated.'); };
   const blocks = () => {
     while (true) { need(1); const length = bytes[offset++]; if (!length) break; need(length); offset += length; }
@@ -16,9 +18,17 @@ export function inspectLearningGif(bytes: Buffer) {
     const kind = bytes[offset++];
     if (kind === 0x3b) {
       if (frames.length < 2 || new Set(frames.map(frame => frame.toString('base64'))).size < 2) throw new Error('The provider returned a still image, not an animated GIF.');
-      return { width, height, frames: frames.length, preview: Buffer.concat([prefix, first!, Buffer.from([0x3b])]) };
+      return { width, height, frames: frames.length, durationMs, preview: Buffer.concat([prefix, first!, Buffer.from([0x3b])]) };
     }
-    if (kind === 0x21) { need(1); offset++; blocks(); continue; }
+    if (kind === 0x21) {
+      const start = offset - 1;
+      need(1); const label = bytes[offset++]; blocks();
+      if (label === 0xf9) {
+        if (offset - start !== 8 || bytes[start + 2] !== 4) throw new Error('The GIF graphic control is invalid.');
+        graphicControl = bytes.subarray(start, offset);
+      }
+      continue;
+    }
     if (kind !== 0x2c) throw new Error('The generated GIF contains invalid blocks.');
     const start = offset - 1;
     need(9);
@@ -26,7 +36,9 @@ export function inspectLearningGif(bytes: Buffer) {
     if (packed & 128) offset += 3 * (2 ** ((packed & 7) + 1));
     need(1); offset++; blocks();
     const frame = bytes.subarray(start, offset);
-    frames.push(frame); first ??= frame;
+    durationMs += graphicControl ? graphicControl.readUInt16LE(4) * 10 : 0;
+    frames.push(frame); first ??= Buffer.concat([graphicControl ?? Buffer.alloc(0), frame]);
+    graphicControl = undefined;
     if (frames.length > 16) throw new Error('The generated GIF has too many frames.');
   }
   throw new Error('The generated GIF has no trailer.');

@@ -25,34 +25,41 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   return (
     <article className="flex flex-col gap-5 text-sm" aria-label="Learning result">
       {holder}
-      <div className="flex flex-col items-start gap-5 min-[700px]:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-          <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />
-            {result.ipa && <><span>{result.ipa}</span><Button type="text" size="small" aria-label="Copy IPA" icon={<Copy size={14} />} onClick={() => void copy(result.ipa!)} /></>}
-          </div>
-          {!/\p{Script=Han}/u.test(input) && row('Original', input)}
-          {row('Corrected', result.correction || 'No correction needed.')}
-          {row('Suggestion', result.suggestion)}
-          {row('Casual', result.casual)}
-          {result.similar.length > 0 && row('Similar', result.similar.join(' · '))}
-          {row('Simple', result.simple)}
-          {row('Explanation', result.explanation)}
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />
+          {result.ipa && <><span>{result.ipa}</span><Button type="text" size="small" aria-label="Copy IPA" icon={<Copy size={14} />} onClick={() => void copy(result.ipa!)} /></>}
         </div>
-        {result.kind === 'word' && <MemoryGif entryId={entryId} word={result.headword} />}
+        {!/\p{Script=Han}/u.test(input) && row('Original', input)}
+        {row('Corrected', result.correction || 'No correction needed.')}
+        {row('Suggestion', result.suggestion)}
+        {row('Casual', result.casual)}
+        {result.similar.length > 0 && row('Similar', result.similar.join(' · '))}
+        {row('Simple', result.simple)}
+        {row('Explanation', result.explanation)}
       </div>
       <section className="flex flex-col gap-2.5 border-t border-(--app-border) pt-5" aria-label="Memory clues">
         {result.kind === 'word' && <div className="flex items-start gap-2.5">
-          <div className="min-w-0 flex-1" aria-label="Word parts">
-            <span className="font-medium">Word parts{result.wordParts?.kind === 'origin' ? ' (origin)' : result.wordParts?.kind === 'mnemonic' ? ' (memory aid)' : ''}: </span>
+          <div className="min-w-0 flex-1" aria-label="Etymology">
+            <h3 className="m-0 mb-1.25 text-sm font-medium">Etymology</h3>
+            {result.wordParts?.kind === 'mnemonic' && <span>Spelling aid: </span>}
+            {result.wordParts?.kind === 'morphology' && <span>Formation: </span>}
             {result.wordParts ? result.wordParts.parts.map((part, index) => <span key={index} className="inline-block max-w-full align-top wrap-anywhere">
               {index > 0 && <span className="mx-1.25">+</span>}
               <strong>{part.chunk}</strong> ({part.meaning})
-            </span>) : <span>No reliable breakdown available.</span>}
+            </span>) : <span>No established origin supplied; use the usage pattern below.</span>}
+            {result.wordParts?.origin && <p className="m-0 mt-1.25 leading-6">{result.wordParts.origin}</p>}
           </div>
-          {result.wordParts && <Button type="text" size="small" className="shrink-0" aria-label="Copy word parts" icon={<Copy size={14} />}
-            onClick={() => void copy(result.wordParts!.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '))} />}
+          {result.wordParts && <Button type="text" size="small" className="shrink-0" aria-label="Copy etymology" icon={<Copy size={14} />}
+            onClick={() => void copy([result.wordParts!.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '), result.wordParts!.origin].filter(Boolean).join('\n'))} />}
+        </div>}
+        {result.remember && result.remember.length > 0 && <div className="flex items-start gap-2.5">
+          <section className="min-w-0 flex-1" aria-label="How to remember">
+            <h3 className="m-0 text-sm font-medium">How to remember</h3>
+            <ul className="m-0 mt-1.25 list-disc space-y-1.25 pl-5 leading-6">{result.remember.map((tip, index) => <li key={index} className="wrap-anywhere">{tip}</li>)}</ul>
+          </section>
+          <Button type="text" size="small" className="shrink-0" aria-label="Copy recall tips" icon={<Copy size={14} />} onClick={() => void copy(result.remember!.join('\n'))} />
         </div>}
         <div className="flex items-start gap-2.5">
           <section className="min-w-0 flex-1" aria-label="Everyday examples">
@@ -73,6 +80,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           {row('Meaning', result.chinese.meaning)}{row('Explanation', result.chinese.explanation)}
         </section>}</div>
       </div>
+      {result.kind === 'word' && <MemoryGif entryId={entryId} word={result.headword} />}
     </article>
   );
 }

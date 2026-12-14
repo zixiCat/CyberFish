@@ -9,8 +9,15 @@ const resultCode = compiled('learn-result.tsx');
 const hookCode = compiled('use-memory-gif.ts');
 const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
 const load = (code, context) => { const module = { exports: {} }; vm.runInNewContext(code, { module, exports: module.exports, ...context }); return module.exports; };
+const partsModule = load(compiled('word-parts.ts'), { require });
+const { readLearningResult } = load(compiled('learning-result.ts'), { require: name => {
+  if (name === './word-parts') return partsModule;
+  throw new Error(name);
+} });
 
 function resultFixture(result = word()) {
+  result = readLearningResult(JSON.stringify(result));
+  assert.ok(result);
   let state = { revealed: false }, copied;
   const component = load(resultCode, {
     navigator: { clipboard: { writeText: async text => { copied = text; } } },
@@ -53,7 +60,7 @@ test('word chunks render bold with separate short glosses and plus signs; exampl
   for (const headword of ['reinforce', 'monopoly']) {
     const result = { ...word(headword), examples: ['First practical example.', 'A longer second example that should wrap on a narrow window.'] };
     const fixture = resultFixture(result), tree = fixture.render();
-    const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Word parts');
+    const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Etymology');
     assert.deepEqual(nodes(parts).filter(node => node.type === 'strong').map(node => node.props.children), result.wordParts.parts.map(part => part.chunk));
     assert.equal(nodes(parts).filter(node => node.type === 'span' && node.props.children === '+').length, 1);
     for (const part of result.wordParts.parts) assert.ok(JSON.stringify(parts).includes(part.meaning));
@@ -67,7 +74,7 @@ test('word chunks render bold with separate short glosses and plus signs; exampl
     assert.equal(nodes(examples).filter(node => node.type === 'ul').length, 1);
     await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy everyday examples').props.onClick();
     assert.equal(fixture.copied(), result.examples.join('\n'));
-    await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy word parts').props.onClick();
+    await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy etymology').props.onClick();
     assert.equal(fixture.copied(), result.wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '));
   }
 });
@@ -82,14 +89,29 @@ test('legacy prose and absent parts never become guessed chunks or a memory-asso
     const result = parser.readLearningResult(JSON.stringify({ ...word('monopoly'), wordParts: content }));
     assert.ok(result);
     const tree = resultFixture(result).render();
-    assert.equal(nodes(tree).filter(node => node.type === 'strong').length, 0);
-    assert.ok(JSON.stringify(tree).includes('No reliable breakdown available.'));
+    assert.deepEqual(nodes(tree).filter(node => node.type === 'strong').map(node => node.props.children), ['mono-', '-poly']);
+    assert.ok(JSON.stringify(tree).includes('How to remember'));
     assert.ok(!JSON.stringify(tree).includes('From Greek monos'));
     assert.ok(!JSON.stringify(tree).includes('Memory association'));
     assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, 'monopoly');
   }
-  const memoryAid = { ...word(), wordParts: { ...word().wordParts, kind: 'mnemonic' } };
-  assert.ok(JSON.stringify(resultFixture(memoryAid).render()).includes(' (memory aid)'));
+  const memoryAid = { ...word(), headword: 'unhappy', wordParts: { kind: 'mnemonic', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'content' }] } };
+  assert.ok(JSON.stringify(resultFixture(memoryAid).render()).includes('Spelling aid: '));
+});
+
+test('approval gains useful etymology and recall patterns in old results; the GIF is last even after Chinese is revealed', async () => {
+  const fixture = resultFixture({ ...word('approval'), wordParts: null });
+  let tree = fixture.render();
+  assert.deepEqual(nodes(tree).filter(node => node.type === 'strong').map(node => node.props.children), ['approv-', '-al']);
+  assert.ok(JSON.stringify(tree).includes('Latin approbare'));
+  assert.ok(JSON.stringify(tree).includes('arrive → arrival'));
+  assert.ok(!JSON.stringify(tree).includes('(origin)'));
+  assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
+  await nodes(tree).find(node => node.props?.['aria-label'] === 'Copy etymology').props.onClick();
+  assert.match(fixture.copied(), /Latin approbare/);
+  nodes(tree).find(node => node.props?.['aria-controls'] === 'chinese-fixture').props.onClick();
+  tree = fixture.render();
+  assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
 });
 
 function imageHookFixture() {
@@ -165,37 +187,53 @@ test('unavailable accounts and failed streams remain quiet until an explicit ret
   f.cleanup();
 });
 
-test('manual pause and live reduced-motion changes show the first generated frame with an explicit label', () => {
-  let state, cleanup, mediaListener;
+test('GIF playback stops within four seconds and reduced motion uses the true preview without removed controls', () => {
+  let state, mediaListener, effectIndex, visibilityListener;
+  const effects = [], pending = [], timers = new Map(), delays = [];
+  let imageState = { ...complete, width: 1, height: 1, durationMs: 1800 };
   const media = { matches: false, addEventListener: (_name, callback) => { mediaListener = callback; }, removeEventListener: () => { mediaListener = undefined; } };
   const setState = update => { state = { ...state, ...update }; };
   const component = load(compiled('memory-gif.tsx'), {
-    window: { matchMedia: () => media },
+    window: { IntersectionObserver: class { constructor(callback) { visibilityListener = callback; } observe() {} disconnect() {} },
+      matchMedia: () => media, setTimeout: (callback, delay) => { assert.ok(delay <= 4000); delays.push(delay); timers.set(1, callback); return 1; }, clearTimeout: id => timers.delete(id) },
     require: name => {
       if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
-      if (name === 'react') return { useEffect: effect => { if (!cleanup) cleanup = effect(); } };
+      if (name === 'react') return { useRef: () => ({ current: {} }), useEffect: (effect, dependencies) => {
+        const index = effectIndex++;
+        if (!effects[index] || dependencies.some((item, i) => item !== effects[index].dependencies[i])) pending.push(() => {
+          effects[index]?.cleanup?.(); effects[index] = { dependencies, cleanup: effect() };
+        });
+      } };
       if (name === 'react-use') return { useSetState: initial => [state ??= initial, setState] };
       if (name === 'motion/react') return { useReducedMotion: () => false };
       if (name === 'antd') return { Button: 'Button' };
-      if (name === 'lucide-react') return { Pause: 'Pause', Play: 'Play', RefreshCw: 'RefreshCw' };
-      if (name === './use-memory-gif') return { useMemoryGif: () => ({ ...complete, retry() {} }) };
+      if (name === 'lucide-react') return { RefreshCw: 'RefreshCw' };
+      if (name === './use-memory-gif') return { useMemoryGif: () => ({ ...imageState, retry() {} }) };
       throw new Error(name);
     },
   });
-  const render = () => component.MemoryGif({ entryId: 'fixture', word: 'reinforce' });
+  const render = () => { effectIndex = 0; const tree = component.MemoryGif({ entryId: 'fixture', word: 'reinforce' }); while (pending.length) pending.shift()(); return tree; };
   let tree = render();
   const image = () => nodes(tree).find(node => node.type === 'img');
-  const button = () => nodes(tree).find(node => node.type === 'Button');
+  assert.equal(image().props.src, complete.previewUrl, 'offscreen media starts with its static preview');
+  visibilityListener([{ isIntersecting: true }]); tree = render();
   assert.equal(image().props.src, complete.url);
-  button().props.onClick(); tree = render();
+  assert.equal(image().props.width, 1); assert.equal(image().props.height, 1);
+  assert.equal(nodes(tree).filter(node => node.type === 'Button' || node.type === 'figcaption').length, 0);
+  assert.equal(timers.size, 0, 'playback bound starts only after the GIF loads');
+  image().props.onLoad(); tree = render();
+  assert.equal(delays.at(-1), 3600, 'play two complete short loops when timing is known');
+  timers.get(1)(); tree = render();
   assert.equal(image().props.src, complete.previewUrl);
-  assert.ok(JSON.stringify(tree).includes('Paused · first frame of generated GIF'));
-  button().props.onClick(); tree = render();
-  assert.equal(image().props.src, complete.url);
+  assert.match(image().props.alt, /First frame/);
+  imageState = { ...imageState, durationMs: undefined, url: complete.url + '-next' }; tree = render();
+  assert.equal(image().props.src, imageState.url);
+  image().props.onLoad(); tree = render();
+  assert.equal(delays.at(-1), 4000, 'older metadata still has a bounded playback fallback');
   media.matches = true; mediaListener(); tree = render();
   assert.equal(image().props.src, complete.previewUrl);
-  assert.equal(button().props.disabled, true);
+  assert.equal(nodes(tree).filter(node => node.type === 'Button').length, 0);
   media.matches = false; mediaListener(); tree = render();
-  assert.equal(image().props.src, complete.url);
-  cleanup(); assert.equal(mediaListener, undefined);
+  assert.equal(image().props.src, imageState.url);
+  effects.forEach(effect => effect.cleanup?.()); assert.equal(mediaListener, undefined);
 });

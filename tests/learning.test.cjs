@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { readFileSync } = require('node:fs');
-const { mkdtemp, rm } = require('node:fs/promises');
+const { mkdtemp, rm, writeFile, readFile } = require('node:fs/promises');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const os = require('node:os');
 const { transformSync } = require('esbuild');
@@ -33,7 +34,7 @@ test('word and sentence results have one English-first contract, real correction
 
 test('GIF defaults use only documented low-effort image fields and validated animation choices', () => {
   const settings = readLearningImageOptions({});
-  assert.deepEqual(settings, { enabled: true, model: 'gpt-image-2.6-sunburst', size: 'auto', quality: 'low', complexity: 'low', frame_count: 6, frame_duration_ms: 250 });
+  assert.deepEqual(settings, { enabled: true, model: 'gpt-image-2.6-sunburst', size: 'auto', quality: 'high', complexity: 'low', frame_count: 9, frame_duration_ms: 200 });
   assert.equal(settings.reasoning, undefined);
   for (const invalid of [{ LEARN_IMAGE_SIZE: '256x256' }, { LEARN_IMAGE_COMPLEXITY: 'none' }, { LEARN_IMAGE_FRAMES: '100' }]) {
     assert.throws(() => readLearningImageOptions(invalid));
@@ -126,6 +127,44 @@ test('GIF validation rejects still, duplicated-frame and truncated media and ext
   assert.throws(() => inspectLearningGif(duplicate), /still image/);
 });
 
+test('static GIF preview preserves its original palette and graphic control without retaining the loop extension', () => {
+  const original = gif(); original[22] = 1; original[25] = 1;
+  const loop = Buffer.concat([Buffer.from([0x21, 0xff, 11]), Buffer.from('NETSCAPE2.0'), Buffer.from([3, 1, 0, 0, 0])]);
+  const animated = Buffer.concat([original.subarray(0, 19), loop, original.subarray(19)]);
+  const { preview } = inspectLearningGif(animated);
+  assert.deepEqual(preview.subarray(0, 19), original.subarray(0, 19));
+  assert.deepEqual(preview.subarray(19, 27), original.subarray(19, 27));
+  assert.equal(preview.includes(Buffer.from('NETSCAPE2.0')), false);
+  assert.deepEqual(animated, Buffer.concat([original.subarray(0, 19), loop, original.subarray(19)]), 'inspection does not alter source animation bytes');
+});
+
+test('reviewed etymology/recall clues agree between server and legacy client; opaque words and phrases never gain invented origins', () => {
+  for (const headword of ['approval', 'reinforce', 'monopoly']) {
+    const source = { ...word(headword), wordParts: null }; delete source.mnemonic;
+    const server = parseLearningResult(JSON.stringify(source), headword);
+    const client = readLearningResult(JSON.stringify(source));
+    assert.deepEqual(client.wordParts, server.wordParts);
+    assert.deepEqual(client.remember, server.remember);
+    assert.ok(server.remember.length);
+  }
+  const approval = parseLearningResult(JSON.stringify({ ...word('approval'), wordParts: null }), 'approval');
+  assert.deepEqual(approval.wordParts.parts.map(part => part.chunk), ['approv-', '-al']);
+  assert.match(approval.wordParts.origin, /Latin approbare/);
+  assert.match(approval.remember.join(' '), /arrive → arrival/);
+  const partialRecall = parseLearningResult(JSON.stringify({ ...word('qux'), wordParts: null, remember: 'Unstructured legacy recall prose' }), 'qux');
+  assert.match(partialRecall.remember[0], /with this usage/);
+  for (const source of [
+    { ...word('qux'), wordParts: null, examples: ['Use qux as a placeholder name.'] },
+    { ...sentence(), wordParts: null },
+    { ...sentence(), kind: 'interpretation', headword: 'A polite greeting', wordParts: null },
+  ]) {
+    const result = parseLearningResult(JSON.stringify(source), source.kind === 'interpretation' ? '\u4f60\u597d' : source.headword);
+    assert.equal(result.wordParts, null);
+    assert.match(result.remember[0], /with this usage/);
+    assert.equal(result.mnemonic, source.mnemonic);
+  }
+});
+
 test('identical concurrent word/meaning requests share one job and completed GIFs survive service recreation', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-'));
   let generations = 0, release;
@@ -150,6 +189,23 @@ test('identical concurrent word/meaning requests share one job and completed GIF
     assert.equal(cached.state.phase, 'complete');
     await restarted.close();
   } finally { release?.(); await jobs.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('the updated quality recipe leaves old GIF files readable and cannot mistake them for a fresh recipe', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-recipe-'));
+  const options = readLearningImageOptions({}), result = word();
+  const oldKey = createHash('sha256').update(JSON.stringify(['learn-gif-v1', 'fixture', options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
+  await writeFile(path.join(root, oldKey + '.gif'), gif());
+  let generations = 0;
+  const jobs = createLearningImageJobs(root, async () => { generations++; return gif(); });
+  try {
+    const fresh = jobs.start(options, result, 'fixture'); await fresh.completion;
+    assert.equal(fresh.state.phase, 'complete'); assert.equal(generations, 1);
+    assert.notEqual(fresh.state.key, oldKey);
+    assert.deepEqual(await readFile(path.join(root, oldKey + '.gif')), gif());
+    assert.deepEqual(await jobs.read(oldKey, false), gif());
+    assert.deepEqual(await jobs.read(fresh.state.key, false), gif(), 'original animation bytes are not resized, re-encoded or quantized');
+  } finally { await jobs.close(); await rm(root, { recursive: true, force: true }); }
 });
 
 test('failed GIFs never retry in the background and an explicit retry can recover without replacing other results', async () => {

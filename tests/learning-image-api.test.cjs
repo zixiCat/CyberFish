@@ -33,9 +33,9 @@ test('the real Images client uses supported fields, verifies model access, and n
     assert.deepEqual(await generateMemoryGif(config, options, withoutAssociation, new AbortController().signal), gif());
     const sent = requests.at(-1).body;
     assert.equal(sent.model, 'gpt-image-2.6-sunburst');
-    assert.equal(sent.complexity, 'low'); assert.equal(sent.quality, 'low');
+    assert.equal(sent.complexity, 'low'); assert.equal(sent.quality, 'high');
     assert.equal(sent.n, 1); assert.equal(sent.output_format, 'gif');
-    assert.equal(sent.frame_count, 6); assert.equal(sent.frame_duration_ms, 250);
+    assert.equal(sent.frame_count, 9); assert.equal(sent.frame_duration_ms, 200);
     for (const forbidden of ['reasoning', 'reasoning_effort', 'stream', 'partial_images', 'output_compression']) assert.equal(sent[forbidden], undefined);
     assert.match(sent.prompt, /reinforce/); assert.match(sent.prompt, /real subject motion/);
     const selected = { ...options, model: 'gpt-image-2.6-flare', quality: 'medium', size: '1024x1024', frame_count: 4, frame_duration_ms: 500 };
@@ -88,6 +88,8 @@ test('the app route checks local ownership/current entry and streams one cached 
     assert.match(response.body, /"phase":"complete"/);
     const events = response.body.split('\n').filter(line => line.startsWith('data: ')).map(line => JSON.parse(line.slice(6)));
     const final = events.find(event => event.phase === 'complete');
+    assert.equal(final.width, 1); assert.equal(final.height, 1);
+    assert.equal(final.durationMs, 500);
     assert.equal((await request({ url: final.url })).headers['content-type'], 'image/gif');
     assert.deepEqual((await request({ url: final.url })).rawPayload, bytes);
     assert.equal((await request({ url: final.previewUrl })).statusCode, 200);

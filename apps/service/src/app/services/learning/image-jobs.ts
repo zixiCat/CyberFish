@@ -7,7 +7,7 @@ import { imageFailure, type LearningImageOptions } from './image-provider';
 
 export interface ImageJobState {
   key: string; phase: 'loading' | 'complete' | 'error'; message: string;
-  url?: string; previewUrl?: string; frames?: number;
+  url?: string; previewUrl?: string; frames?: number; width?: number; height?: number; durationMs?: number;
 }
 interface ImageJob { state: ImageJobState; completion: Promise<void> }
 export function createLearningImageJobs(root: string, generate: (options: LearningImageOptions, result: LearningResult, signal: AbortSignal) => Promise<Buffer>) {
@@ -16,7 +16,7 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
   const validKey = (key: string) => /^[a-f0-9]{64}$/.test(key);
   const file = (key: string, preview: boolean) => path.join(root, key + (preview ? '.preview.gif' : '.gif'));
   const start = (options: LearningImageOptions, result: LearningResult, provider: string, retry = false): ImageJob => {
-    const key = createHash('sha256').update(JSON.stringify(['learn-gif-v1', provider, options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify(['learn-gif-v2', provider, options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
     const existing = jobs.get(key);
     if (existing && (existing.state.phase !== 'error' || !retry)) return existing;
     if (controllers.size >= 2) throw new Error('Two memory GIFs are already generating. Retry after one finishes.');
@@ -37,7 +37,7 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
           try { await writeFile(temporary, content, { flag: 'wx', mode: 0o600 }); await rename(temporary, destination); }
           finally { await rm(temporary, { force: true }); }
         }
-        job.state = { key, phase: 'complete', message: 'Generated memory GIF', url: `/learn/images/${key}.gif`, previewUrl: `/learn/images/${key}.preview.gif`, frames: info.frames };
+        job.state = { key, phase: 'complete', message: 'Generated memory GIF', url: `/learn/images/${key}.gif`, previewUrl: `/learn/images/${key}.preview.gif`, frames: info.frames, width: info.width, height: info.height, durationMs: info.durationMs };
         // Bound persisted media to 100 animations, evicting oldest completed files.
         const files = (await readdir(root)).filter(name => /^[a-f0-9]{64}\.gif$/.test(name));
         if (files.length > 100) {

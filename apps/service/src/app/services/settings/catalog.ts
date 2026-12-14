@@ -27,7 +27,8 @@ export const settingsCatalog = [
     } as Record<string, string>)[key], group: 'Learning images',
     placeholder: imageDefaults[key as keyof typeof imageDefaults],
     description: key === 'LEARN_IMAGE_COMPLEXITY' ? 'Low is the least image planning effort supported. Quality is a separate control.'
-      : key === 'LEARN_IMAGE_FRAME_MS' ? '250 ms = 4 fps. One short loop per word; text appears first.'
+      : key === 'LEARN_IMAGE_FRAME_MS' ? '200 ms = 5 fps. Nine frames make a short 1.8-second loop; text appears first.'
+      : key === 'LEARN_IMAGE_QUALITY' ? 'High is the crisp-illustration default. Rendering quality is separate from planning effort.'
       : key === 'LEARN_IMAGE_SIZE' ? 'Auto lets the API fit its GIF limits; prompts request a compact square scene.'
       : key === 'LEARN_IMAGE_MODEL' ? 'Sunburst is the default for detailed visual work. Uses the existing Assistant connection; model and GIF preview access are required.' : '',
     options: values.map(value => ({ label: value, value })),

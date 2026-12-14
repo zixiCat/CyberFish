@@ -1,4 +1,4 @@
-// Reviewed against the Images API on 2026-12-11. No text-model reasoning fields.
+// Reviewed against the Images API on 2026-12-13. No text-model reasoning fields.
 export const imageChoices = {
   LEARN_IMAGE_ENABLED: ['on', 'off'],
   LEARN_IMAGE_MODEL: ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'],
@@ -10,8 +10,8 @@ export const imageChoices = {
 } as const;
 export const imageDefaults = {
   LEARN_IMAGE_ENABLED: 'on', LEARN_IMAGE_MODEL: 'gpt-image-2.6-sunburst',
-  LEARN_IMAGE_SIZE: 'auto', LEARN_IMAGE_QUALITY: 'low', LEARN_IMAGE_COMPLEXITY: 'low',
-  LEARN_IMAGE_FRAMES: '6', LEARN_IMAGE_FRAME_MS: '250',
+  LEARN_IMAGE_SIZE: 'auto', LEARN_IMAGE_QUALITY: 'high', LEARN_IMAGE_COMPLEXITY: 'low',
+  LEARN_IMAGE_FRAMES: '9', LEARN_IMAGE_FRAME_MS: '200',
 };
 export function readLearningImageOptions(env: NodeJS.ProcessEnv = process.env) {
   const value = (key: keyof typeof imageChoices) => {
