@@ -133,14 +133,27 @@ test('word chunks render bold with separate short glosses and plus signs; exampl
     assert.ok(!JSON.stringify(tree).includes(result.mnemonic));
     assert.ok(!JSON.stringify(tree).includes('not a claim about word origins'));
     assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, headword);
-    const examples = nodes(tree).find(node => node.props?.['aria-label'] === 'Everyday examples');
-    assert.equal(nodes(examples).find(node => node.type === 'h3').props.children.props.children, 'Everyday examples');
+    const examples = nodes(tree).find(node => node.props?.['aria-label'] === 'Examples');
+    assert.equal(nodes(examples).find(node => node.type === 'h3').props.children.props.children, 'Examples');
     assert.deepEqual(nodes(examples).filter(node => node.type === 'li').map(node => node.props.children.props.children), result.examples);
     assert.equal(nodes(examples).filter(node => node.type === 'ul').length, 1);
-    await copyTarget(tree, 'everyday examples').props.onClick(click);
+    await copyTarget(tree, 'examples').props.onClick(click);
     assert.equal(fixture.copied(), result.examples.join('\n'));
     await copyTarget(tree, 'etymology').props.onClick(click);
     assert.equal(fixture.copied(), result.wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '));
+  }
+});
+
+test('non-word results omit the entire examples list and copy action even with saved examples', async () => {
+  for (const kind of ['sentence', 'interpretation']) {
+    for (const examples of [undefined, [], ['Stale example one.', 'Stale example two.']]) {
+      const result = { ...sentence(), kind, examples };
+      const fixture = resultFixture(result), tree = fixture.render();
+      assert.doesNotMatch(JSON.stringify(tree), /examples|stale example/i);
+      assert.equal(nodes(tree).some(node => ['ul', 'li'].includes(node.type)), false);
+      await copyTarget(tree, 'explanation').props.onClick(click);
+      assert.equal(fixture.copied(), result.explanation);
+    }
   }
 });
 
@@ -178,8 +191,8 @@ test('compact etymology follows explanation directly and removed sections stay a
       const labels = rows.map(row => nodes(row).find(node => node.props?.['aria-description'])?.props['aria-description']);
       const isWord = source.kind === 'word';
       assert.deepEqual(Array.from(labels.slice(isWord ? -3 : -2)), isWord
-        ? ['Copy explanation', 'Copy etymology', 'Copy everyday examples']
-        : ['Copy explanation', 'Copy everyday examples']);
+        ? ['Copy explanation', 'Copy etymology', 'Copy examples']
+        : ['Copy simple', 'Copy explanation']);
       if (!isWord) continue;
       const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Etymology');
       const inline = copyTarget(parts, 'etymology');

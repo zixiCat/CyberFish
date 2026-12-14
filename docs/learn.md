@@ -22,8 +22,9 @@ keep reviewed entries aligned. No stored results are rewritten. Legacy
 requested. GIF prompts keep using the independent `scene` field.
 Click a field or focus it and press Enter or Space to copy its value. The IPA
 and audio control are independent. Etymology copies the glossed parts and any
-origin note. The Everyday examples heading and bullets copy the whole list,
-one example per line. Selecting text, dragging and long presses leave the
+origin note. Only word results show Examples. Clicking the heading or any
+bullet copies the whole list, one example per line. Sentence and interpretation
+results ignore examples in saved data. Selecting text, dragging and long presses leave the
 clipboard alone.
 
 The existing selection hotkey and manual requests use the same ordered SSE feed
@@ -42,14 +43,14 @@ result exists, using the existing Assistant API connection. Default settings:
 | Model | `gpt-image-2.6-sunburst` | `gpt-image-2.6-sunburst` or `gpt-image-2.6-flare` |
 | Frame size | `auto` | API automatic sizing or `1024x1024` |
 | Quality | `high` | low, medium, high |
-| Planning complexity | `low` | low, medium, high |
+| Planning complexity | `high` | low, medium, high |
 | Frames | 9 | 4, 6, 9 |
 | Frame delay | 200 ms (5 fps; 1.8-second loop) | 200, 250, 500 ms |
 | Output/count/background | GIF / one / opaque | fixed for this feature |
 
-The prompt requests a polished flat-color illustration with crisp contours,
-restrained colors, clear key poses and consistent objects. It avoids photographic
-grain and crowded tiny details that fare poorly in GIF palettes. One compact
+The prompt requests an original Japanese anime-style GIF with tapered ink lines,
+two-tone cel shading, expressive key poses and a simple painted background.
+Characters appear only when they help convey the word. One compact
 square scene illustrates the specific word and meaning with actual subject
 motion and a stationary camera. Automatic sizing avoids
 assuming unsupported 256/512-pixel GIF limits. The API must accept the selected
@@ -66,9 +67,10 @@ identity and never reuse a Flare animation as a Sunburst result.
 
 These settings are documented in the [image generation guide](https://developers.openai.com/api/docs/guides/image-generation)
 and [Images API reference](https://developers.openai.com/api/reference/resources/images/methods/generate),
-reviewed December 11, 2026. `complexity=low` is the lowest documented image planning
-level; `none` and top-level text `reasoning` parameters are not supported image
-settings. Quality controls rendering separately. GIF output requires the model's
+reviewed December 13, 2026. High complexity gives Sunburst more time to plan
+relationships between objects and can increase latency. Saved complexity choices
+take precedence. Changing complexity uses a separate cache entry and preserves
+existing GIFs. Quality controls rendering separately. GIF output requires the model's
 GIF preview entitlement. Model lookup success alone does not prove GIF access.
 
 Actual bytes must be a multi-frame GIF with differing frame data. A still image,
@@ -89,10 +91,10 @@ No automatic generation retry runs after failure; Retry is explicit. Disconnects
 do not duplicate shared work. New results detach old listeners and reject late
 events. Service shutdown aborts pending work. Secrets never go to the browser or
 cache metadata. Settings persist through the existing revision/token-protected
-settings store; changing them requires the normal app restart. The v2 illustration
-recipe has a separate cache identity, so older lower-quality outputs are not
-silently reused. Old files/URLs remain readable; no bulk regeneration or cache
-reset occurs. Explicit saved image choices are respected.
+settings store. Changes take effect after an app restart. The v3 anime prompt
+uses a separate cache key so earlier illustrations stay available at their
+original URLs until normal eviction. No bulk regeneration or cache reset occurs.
+Explicit saved image choices are respected.
 
 ## Validation limits
 

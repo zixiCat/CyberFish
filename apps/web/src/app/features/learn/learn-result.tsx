@@ -18,7 +18,8 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
     try { await navigator.clipboard.writeText(text); void feedback.success('Copied to clipboard'); }
     catch { void feedback.error('Could not copy to clipboard'); }
   });
-  const examples = copyText('everyday examples', result.examples.join('\n'));
+  const examples = result.kind === 'word' && result.examples.length > 0
+    ? copyText('examples', result.examples.join('\n')) : null;
   const { wordParts } = result;
   const etymology = wordParts && copyText('etymology', [
     wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '), wordParts.origin,
@@ -55,12 +56,12 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
             {wordParts?.origin && <span> — {wordParts.origin}</span>}
           </span>
         </div>}
-        <section aria-label="Everyday examples">
-          <h3 className="m-0 text-sm font-medium"><span {...examples}>Everyday examples</span></h3>
+        {examples && <section aria-label="Examples">
+          <h3 className="m-0 text-sm font-medium"><span {...examples}>Examples</span></h3>
           <ul className="m-0 mt-1.25 list-disc space-y-1.25 pl-5 leading-6">
             {result.examples.map((example, index) => <li key={index}><span {...examples} tabIndex={-1}>{example}</span></li>)}
           </ul>
-        </section>
+        </section>}
       </div>
       <div className="flex flex-col items-start gap-2.5">
         <Button aria-expanded={revealed} aria-controls={chineseId} onClick={() => setState({ revealed: !revealed })}>

@@ -15,6 +15,7 @@ export function readLearningResult(output: string): LearningResult | null {
     if (!['headword', 'suggestion', 'casual', 'simple', 'explanation', 'scene'].every(key => typeof result[key] === 'string' && result[key].trim())) return null;
     if (!['ipa', 'correction'].every(key => result[key] === null || typeof result[key] === 'string')) return null;
     result.wordParts = result.kind === 'word' ? readWordParts(result.wordParts, result.headword) : null;
+    if (result.kind !== 'word') result.examples = [];
     if (!['similar', 'examples'].every(key => Array.isArray(result[key]) && result[key].every((value: unknown) => typeof value === 'string'))) return null;
     if (typeof result.chinese?.meaning !== 'string' || typeof result.chinese?.explanation !== 'string') return null;
     const { chinese: _chinese, ...english } = result;

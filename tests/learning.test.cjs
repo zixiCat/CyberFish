@@ -32,9 +32,29 @@ test('word and sentence results have one English-first contract, real correction
   }
 });
 
-test('GIF defaults use only documented low-effort image fields and validated animation choices', () => {
+test('examples are required for words and ignored for other kinds in both new and saved results', () => {
+  for (const kind of ['sentence', 'interpretation']) {
+    for (const examples of [undefined, [], ['Stale example.']]) {
+      const raw = JSON.stringify({ ...sentence(), kind, examples });
+      for (const result of [parseLearningResult(raw, 'She go to work.'), readLearningResult(raw)]) {
+        assert.equal(result.kind, kind);
+        assert.deepEqual(result.examples, []);
+        assert.equal(result.correction, sentence().correction);
+      }
+    }
+  }
+  const valid = word();
+  const parsed = parseLearningResult(JSON.stringify(valid), valid.headword);
+  assert.deepEqual(readLearningResult(JSON.stringify(parsed)).examples, valid.examples);
+  assert.throws(() => parseLearningResult(JSON.stringify({ ...valid, examples: [] }), valid.headword), /incomplete/);
+});
+
+test('GIF defaults use high image planning independently of quality and respect explicit selections', () => {
   const settings = readLearningImageOptions({});
-  assert.deepEqual(settings, { enabled: true, model: 'gpt-image-2.6-sunburst', size: 'auto', quality: 'high', complexity: 'low', frame_count: 9, frame_duration_ms: 200 });
+  assert.deepEqual(settings, { enabled: true, model: 'gpt-image-2.6-sunburst', size: 'auto', quality: 'high', complexity: 'high', frame_count: 9, frame_duration_ms: 200 });
+  for (const complexity of ['low', 'medium']) {
+    assert.deepEqual(readLearningImageOptions({ LEARN_IMAGE_COMPLEXITY: complexity }), { ...settings, complexity });
+  }
   assert.equal(settings.reasoning, undefined);
   for (const invalid of [{ LEARN_IMAGE_SIZE: '256x256' }, { LEARN_IMAGE_COMPLEXITY: 'none' }, { LEARN_IMAGE_FRAMES: '100' }]) {
     assert.throws(() => readLearningImageOptions(invalid));
@@ -86,6 +106,21 @@ test('structured parts require every chunk/gloss and complete spelling; legacy o
   assert.deepEqual(readLearningResult(JSON.stringify(compound)).wordParts, compound.wordParts);
   assert.equal(parseLearningResult(JSON.stringify({ ...source, headword: 'constructor', wordParts: null }), 'constructor').wordParts, null);
   assert.equal(readLearningResult('{"kind":"word","wordParts":'), null);
+});
+
+test('higher planning complexity uses a separate GIF without invalidating the old animation', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-complexity-'));
+  const jobs = createLearningImageJobs(root, async () => gif());
+  try {
+    const low = jobs.start(readLearningImageOptions({ LEARN_IMAGE_COMPLEXITY: 'low' }), word(), 'fixture');
+    await low.completion;
+    const high = jobs.start(readLearningImageOptions({}), word(), 'fixture');
+    await high.completion;
+    assert.notEqual(low.state.key, high.state.key);
+    assert.deepEqual(await jobs.read(low.state.key, false), gif());
+    assert.deepEqual(await jobs.read(high.state.key, false), gif());
+    assert.equal(jobs.start(readLearningImageOptions({}), word(), 'fixture'), high);
+  } finally { await jobs.close(); await rm(root, { recursive: true, force: true }); }
 });
 
 test('switching Flare to Sunburst keeps other choices and separates both persisted animation caches', async () => {
@@ -207,19 +242,22 @@ test('identical concurrent word/meaning requests share one job and completed GIF
   } finally { release?.(); await jobs.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test('the updated quality recipe leaves old GIF files readable and cannot mistake them for a fresh recipe', async () => {
+test('anime GIFs use a separate cache from both earlier styles even with identical image settings', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-recipe-'));
   const options = readLearningImageOptions({}), result = word();
-  const oldKey = createHash('sha256').update(JSON.stringify(['learn-gif-v1', 'fixture', options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex');
-  await writeFile(path.join(root, oldKey + '.gif'), gif());
+  const oldKeys = ['learn-gif-v1', 'learn-gif-v2'].map(version => createHash('sha256')
+    .update(JSON.stringify([version, 'fixture', options, result.headword.toLowerCase(), result.simple.toLowerCase()])).digest('hex'));
+  for (const key of oldKeys) await writeFile(path.join(root, key + '.gif'), gif());
   let generations = 0;
   const jobs = createLearningImageJobs(root, async () => { generations++; return gif(); });
   try {
     const fresh = jobs.start(options, result, 'fixture'); await fresh.completion;
     assert.equal(fresh.state.phase, 'complete'); assert.equal(generations, 1);
-    assert.notEqual(fresh.state.key, oldKey);
-    assert.deepEqual(await readFile(path.join(root, oldKey + '.gif')), gif());
-    assert.deepEqual(await jobs.read(oldKey, false), gif());
+    for (const key of oldKeys) {
+      assert.notEqual(fresh.state.key, key);
+      assert.deepEqual(await readFile(path.join(root, key + '.gif')), gif());
+      assert.deepEqual(await jobs.read(key, false), gif());
+    }
     assert.deepEqual(await jobs.read(fresh.state.key, false), gif(), 'original animation bytes are not resized, re-encoded or quantized');
   } finally { await jobs.close(); await rm(root, { recursive: true, force: true }); }
 });

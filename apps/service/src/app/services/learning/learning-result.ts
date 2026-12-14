@@ -12,7 +12,7 @@ export const learningResultSchema = Type.Object({
   simple: text, explanation: text, wordParts: Type.Union([wordPartsSchema, Type.Null()]),
   // Earlier saved results may include these hidden fields.
   mnemonic: Type.Optional(text), remember: Type.Optional(rememberSchema), contrast: Type.Optional(text),
-  examples: Type.Array(text, { minItems: 1, maxItems: 4 }), scene: text,
+  examples: Type.Array(text, { maxItems: 4 }), scene: text,
   chinese: Type.Object({ meaning: text, explanation: text }, { additionalProperties: false }),
 }, { additionalProperties: false });
 export type LearningResult = Static<typeof learningResultSchema>;
@@ -25,9 +25,12 @@ export function parseLearningResult(output: string, input: string): LearningResu
     const raw = result as Record<string, unknown>;
     // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
     raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword) : null;
+    if (raw.kind !== 'word') raw.examples = [];
     if (!Value.Check(rememberSchema, raw.remember)) delete raw.remember;
   }
-  if (!Value.Check(learningResultSchema, result)) throw new Error('Learn returned an incomplete result. Try again.');
+  if (!Value.Check(learningResultSchema, result) || (result.kind === 'word' && !result.examples.length)) {
+    throw new Error('Learn returned an incomplete result. Try again.');
+  }
   // Chinese is confined to the explicitly concealed object, never streamed into English clues.
   const { chinese: _chinese, ...english } = result;
   if (/\p{Script=Han}/u.test(JSON.stringify(english))) throw new Error('Learn mixed languages in the English clues. Try again.');
@@ -46,7 +49,7 @@ ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
 wordParts (null, or {kind: morphology|origin|mnemonic, parts: [{chunk, meaning}, ...]}),
-examples (1-4 practical English uses),
+examples (1-4 practical English uses for a word only, [] for sentence or interpretation),
 scene (one simple visual action that demonstrates this word's specific meaning and can loop),
 chinese: {meaning: Simplified Chinese meaning/translation, explanation: Simplified Chinese explanation}.
 All fields outside chinese MUST contain English only, with IPA symbols permitted.
