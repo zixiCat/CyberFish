@@ -138,21 +138,37 @@ test('static GIF preview preserves its original palette and graphic control with
   assert.deepEqual(animated, Buffer.concat([original.subarray(0, 19), loop, original.subarray(19)]), 'inspection does not alter source animation bytes');
 });
 
-test('reviewed etymology/recall clues agree between server and legacy client; opaque words and phrases never gain invented origins', () => {
+test('current results omit recall and contrast while legacy clues remain readable', () => {
+  assert.doesNotMatch(learningInstructions, /\b(remember|contrast)\b/i);
+  for (const source of [word(), sentence()]) {
+    const legacy = { ...source, remember: ['Saved tip'] };
+    const current = { ...source };
+    delete current.contrast;
+    delete current.mnemonic;
+    for (const data of [current, legacy]) {
+      const parsed = parseLearningResult(JSON.stringify(data), data.headword);
+      const client = readLearningResult(JSON.stringify(parsed));
+      assert.ok(client);
+      for (const key of ['remember', 'contrast', 'scene']) {
+        assert.deepEqual(parsed[key], data[key]);
+        assert.deepEqual(client[key], data[key]);
+      }
+    }
+  }
+  const partial = parseLearningResult(JSON.stringify({ ...word(), remember: 'Legacy prose' }), 'reinforce');
+  assert.equal(partial.remember, undefined);
+});
+
+test('reviewed etymology agrees between server and legacy client; opaque words and phrases never gain invented origins', () => {
   for (const headword of ['approval', 'reinforce', 'monopoly']) {
     const source = { ...word(headword), wordParts: null }; delete source.mnemonic;
     const server = parseLearningResult(JSON.stringify(source), headword);
     const client = readLearningResult(JSON.stringify(source));
     assert.deepEqual(client.wordParts, server.wordParts);
-    assert.deepEqual(client.remember, server.remember);
-    assert.ok(server.remember.length);
   }
   const approval = parseLearningResult(JSON.stringify({ ...word('approval'), wordParts: null }), 'approval');
   assert.deepEqual(approval.wordParts.parts.map(part => part.chunk), ['approv-', '-al']);
   assert.match(approval.wordParts.origin, /Latin approbare/);
-  assert.match(approval.remember.join(' '), /arrive → arrival/);
-  const partialRecall = parseLearningResult(JSON.stringify({ ...word('qux'), wordParts: null, remember: 'Unstructured legacy recall prose' }), 'qux');
-  assert.match(partialRecall.remember[0], /with this usage/);
   for (const source of [
     { ...word('qux'), wordParts: null, examples: ['Use qux as a placeholder name.'] },
     { ...sentence(), wordParts: null },
@@ -160,7 +176,7 @@ test('reviewed etymology/recall clues agree between server and legacy client; op
   ]) {
     const result = parseLearningResult(JSON.stringify(source), source.kind === 'interpretation' ? '\u4f60\u597d' : source.headword);
     assert.equal(result.wordParts, null);
-    assert.match(result.remember[0], /with this usage/);
+    assert.equal(result.remember, undefined);
     assert.equal(result.mnemonic, source.mnemonic);
   }
 });

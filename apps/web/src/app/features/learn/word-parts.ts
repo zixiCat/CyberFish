@@ -12,18 +12,6 @@ const reviewed: Record<string, WordParts> = {
   approval: { kind: 'morphology', parts: [{ chunk: 'approv-', meaning: 'approve; accept as good' }, { chunk: '-al', meaning: 'act or result' }],
     origin: 'Approve comes through French from Latin approbare: ad- (to) + probare (test or prove). Approval adds -al, dropping the final e.' },
 };
-const connections: Record<string, string[]> = {
-  approval: ['Approve → approval follows the same noun pattern as arrive → arrival: drop the final e, then add -al.', 'Connect approve with prove: approval means judging something acceptable or good.'],
-  reinforce: ['Connect reinforce with force and reinforcement: extra support makes something stronger.'],
-  monopoly: ['Mono- means one, as in monologue. A monopoly has one seller; this -poly comes from selling, not many.'],
-};
-export function readRemember(value: unknown, headword: string, example: string): string[] {
-  const key = headword.trim().toLowerCase();
-  if (Object.prototype.hasOwnProperty.call(connections, key)) return [...connections[key]];
-  if (Array.isArray(value) && value.length > 0 && value.length <= 2
-    && value.every(item => typeof item === 'string' && item.trim() && item.length <= 200)) return value;
-  return [`Practice “${headword.slice(0, 48)}” with this usage: ${example}`.slice(0, 200)];
-}
 
 export function readWordParts(value: unknown, headword: string): WordParts | null {
   const key = headword.trim().toLowerCase();

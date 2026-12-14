@@ -28,20 +28,6 @@ const verified: Record<string, WordParts> = {
   ], origin: 'Approve comes through French from Latin approbare: ad- (to) + probare (test or prove). Approval adds -al, dropping the final e.' },
 };
 
-const connections: Record<string, string[]> = {
-  approval: ['Approve → approval follows the same noun pattern as arrive → arrival: drop the final e, then add -al.', 'Connect approve with prove: approval means judging something acceptable or good.'],
-  reinforce: ['Connect reinforce with force and reinforcement: extra support makes something stronger.'],
-  monopoly: ['Mono- means one, as in monologue. A monopoly has one seller; this -poly comes from selling, not many.'],
-};
-export const rememberSchema = Type.Union([Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { minItems: 1, maxItems: 2 }), Type.Null()]);
-export function readRemember(value: unknown, headword: string, example: string): string[] {
-  const key = headword.trim().toLowerCase();
-  if (Object.hasOwn(connections, key)) return [...connections[key]];
-  if (Array.isArray(value) && value.length > 0 && value.length <= 2
-    && value.every(item => typeof item === 'string' && item.trim() && item.length <= 200)) return value;
-  return [`Practice “${headword.slice(0, 48)}” with this usage: ${example}`.slice(0, 200)];
-}
-
 export function readWordParts(value: unknown, headword: string): WordParts | null {
   const key = headword.trim().toLowerCase();
   const known = Object.hasOwn(verified, key) ? verified[key] : undefined;

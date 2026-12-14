@@ -4,8 +4,8 @@ Learning replaces the separate Assistant and Translation surfaces with one input
 one result. Words get IPA, copy/audio controls and memory clues. Sentences get
 correction and alternative wording in the same layout. Correct words do not need
 corrections; the English dictionaries additionally protect recognized words from
-unnecessary correction suggestions. Etymology and current word formation are
-separate from suggested recall connections. Chinese meaning/explanation is concealed until Reveal
+unnecessary correction suggestions. Etymology follows Explanation and shares a
+line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
 Chinese is activated and resets for each result. Streaming/loading/error states
 never render partial provider output.
 
@@ -15,15 +15,16 @@ eight words/60 characters. Origins and mnemonic-only spelling aids are labeled
 separately. Reviewed entries cover `reinforce` (`re-` + `inforce`),
 `monopoly` (`mono-` + `-poly`, from Greek *pōlein*, to sell), and `approval`
 (`approv-` + `-al`, with the silent e dropped). Approval additionally explains
-approve's historical root and its connection with prove. The concise How to
-remember tips apply a word-family, formation or usage pattern instead of imagined
-scene prose. Reviewed entries enrich legacy results too; unreviewed old prose is
-never guessed into roots. When origins are unavailable, a usage-based tip remains
-useful without a false origin claim. Server/client contract tests keep reviewed
-entries aligned. No stored results are rewritten. Memory association and its note are no longer displayed
-or requested; legacy `mnemonic` data is accepted but hidden. GIF prompts keep
-using the independent `scene` field. Everyday examples render as a semantic
-list below their own heading, with a copy control for the whole list.
+approve's historical root and its connection with prove. Reviewed entries enrich legacy results too.
+Unreviewed old prose is never guessed into roots. Server/client contract tests
+keep reviewed entries aligned. No stored results are rewritten. Legacy
+`mnemonic`, `remember` and `contrast` fields are accepted but hidden and no longer
+requested. GIF prompts keep using the independent `scene` field.
+Click a field or focus it and press Enter or Space to copy its value. The IPA
+and audio control are independent. Etymology copies the glossed parts and any
+origin note. The Everyday examples heading and bullets copy the whole list,
+one example per line. Selecting text, dragging and long presses leave the
+clipboard alone.
 
 The existing selection hotkey and manual requests use the same ordered SSE feed
 and busy lock. `#selection-assistant` and `#translation`, plus Alt+2 and Alt+3,
