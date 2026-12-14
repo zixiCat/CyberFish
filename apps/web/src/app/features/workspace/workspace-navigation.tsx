@@ -6,7 +6,6 @@ import { Anchor, theme } from 'antd';
 import { AnimatedList } from '../../components/animation/animated-list';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 
-const WORKSPACE_ANCHORS = ['command-library', 'learn'] as const;
 const canonicalAnchor = (anchor: string) => ['selection-assistant', 'translation'].includes(anchor) ? 'learn' : anchor;
 const getCurrentWorkspace = (href: string) => href ? `#${canonicalAnchor(href.replace(/^#/, ''))}` : '#command-library';
 
@@ -20,6 +19,9 @@ interface WorkspaceNavigationProps {
 
 const navigationItems = [
   {
+    key: 'learn', href: '#learn', title: <span className="navigation-label">Learning</span>,
+  },
+  {
     key: 'command-library',
     href: '#command-library',
     title: (
@@ -29,10 +31,8 @@ const navigationItems = [
       </span>
     ),
   },
-  {
-    key: 'learn', href: '#learn', title: <span className="navigation-label">Learning</span>,
-  },
 ];
+const WORKSPACE_ANCHORS = navigationItems.map(({ key }) => key);
 
 export const WorkspaceNavigation = forwardRef<WorkspaceNavigationHandle, WorkspaceNavigationProps>(
   ({ onNavigate }, ref) => {
@@ -64,9 +64,9 @@ export const WorkspaceNavigation = forwardRef<WorkspaceNavigationHandle, Workspa
 
   useEffect(() => {
     // Anchor does not forward native link accessibility attributes from items.
-    WORKSPACE_ANCHORS.forEach((anchor, index) => {
+    WORKSPACE_ANCHORS.forEach((anchor) => {
       const link = anchorRef.current?.querySelector<HTMLAnchorElement>(`a[href="#${anchor}"]`);
-      link?.setAttribute('aria-keyshortcuts', index === 1 ? 'Alt+2 Alt+3' : 'Alt+1');
+      link?.setAttribute('aria-keyshortcuts', anchor === 'learn' ? 'Alt+2 Alt+3' : 'Alt+1');
       link?.removeAttribute('title');
     });
   }, []);
@@ -107,8 +107,8 @@ export const WorkspaceNavigation = forwardRef<WorkspaceNavigationHandle, Workspa
       }
 
       const currentAnchor = window.location.hash.slice(1);
-      const currentIndex = WORKSPACE_ANCHORS.indexOf(currentAnchor as (typeof WORKSPACE_ANCHORS)[number]);
-      const startIndex = currentIndex === -1 ? 0 : currentIndex;
+      const currentIndex = WORKSPACE_ANCHORS.indexOf(currentAnchor);
+      const startIndex = currentIndex === -1 ? WORKSPACE_ANCHORS.indexOf('command-library') : currentIndex;
       const direction = event.shiftKey ? -1 : 1;
       const nextIndex = (startIndex + direction + WORKSPACE_ANCHORS.length) % WORKSPACE_ANCHORS.length;
 
