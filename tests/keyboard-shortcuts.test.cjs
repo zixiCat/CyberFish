@@ -62,5 +62,9 @@ test('scrolled-off focused inputs and stale hashes cannot select a hidden comman
   assert.equal(resolveShortcutSection(undefined, false, 'translation', 'command-library'), 'learn');
   assert.equal(resolveShortcutSection(undefined, false, undefined, 'selection-assistant'), 'learn');
   assert.equal(resolveShortcutSection('learn', true, 'command-library', 'translation'), 'learn');
-  assert.equal(resolveShortcutSection('invalid', true, 'invalid', 'invalid'), 'command-library');
+  assert.equal(resolveShortcutSection('invalid', true, 'invalid', 'invalid'), 'learn');
+  assert.equal(resolveShortcutSection(undefined, false, undefined, ''), 'learn');
+  assert.equal(resolveShortcutSection(undefined, false, undefined, 'command-library'), 'command-library');
+  assert.equal(resolveShortcutSection(undefined, false, undefined, 'command-output'), 'command-library');
+  assert.equal(resolveShortcutSection(undefined, false, undefined, 'execution-log'), 'command-library');
 });

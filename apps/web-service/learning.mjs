@@ -1,0 +1,79 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { Type } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
+
+const instructions = readFileSync(new URL('./learning.txt', import.meta.url), 'utf8');
+const field = Type.String({ minLength: 1, maxLength: 4000 });
+const optional = Type.Union([field, Type.Null()]);
+const schema = Type.Object({
+  kind: Type.Union(['word', 'sentence', 'interpretation'].map(x => Type.Literal(x))),
+  headword: field, ipa: optional, correction: optional, suggestion: field, casual: field,
+  similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, wordParts: optional,
+  mnemonic: field, examples: Type.Array(field, { minItems: 1, maxItems: 4 }), contrast: field, scene: field,
+  chinese: Type.Object({ meaning: field, explanation: field }, { additionalProperties: false }),
+}, { additionalProperties: false });
+
+async function* deltas(response) {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body) {
+    buffer = (buffer + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, '\n');
+    if (buffer.length > 200000) throw new Error();
+    let end;
+    while ((end = buffer.indexOf('\n\n')) !== -1) {
+      const data = buffer.slice(0, end).split('\n').filter(x => x.startsWith('data:'))
+        .map(x => x.slice(5).trimStart()).join('\n');
+      buffer = buffer.slice(end + 2);
+      if (!data || data === '[DONE]') continue;
+      const item = JSON.parse(data);
+      if (item.type === 'response.completed') return;
+      if (['error', 'response.failed', 'response.incomplete'].includes(item.type)) throw new Error();
+      if (item.type === 'response.output_text.delta' && typeof item.delta === 'string') yield item.delta;
+    }
+  }
+  throw new Error();
+}
+
+export async function learn(inputText, settings, endpoint, request, emit, check) {
+  const entry = { id: randomUUID(), createdAt: new Date().toISOString(), inputText, outputText: '',
+    status: 'loading', shortcut: '', promptFilePath: '', model: settings.model, errorMessage: '' };
+  const update = () => emit('entry', { entry });
+  update();
+  try {
+    let response;
+    for (const effort of ['none', 'minimal', 'low']) {
+      response = await request(endpoint, 'responses', settings.learningKey, {
+        model: settings.model, instructions, input: inputText, stream: true, store: false, reasoning: { effort },
+      });
+      if (response.ok) break;
+      if (response.status !== 400 || effort === 'low') throw new Error();
+      const reader = response.body.getReader();
+      const error = await reader.read();
+      await reader.cancel();
+      if (!/reasoning|effort/i.test(new TextDecoder().decode(error.value))) throw new Error();
+    }
+    let output = '';
+    entry.status = 'streaming';
+    update();
+    for await (const delta of deltas(response)) {
+      output += delta;
+      if (output.length > 100000) throw new Error();
+    }
+    check(output);
+    const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
+    if (!Value.Check(schema, value)) throw new Error();
+    const { chinese, ...english } = value;
+    if (/\p{Script=Han}/u.test(JSON.stringify(english))) throw new Error();
+    if (value.correction?.trim().toLowerCase() === inputText.toLowerCase()) value.correction = null;
+    if (value.kind !== 'word') value.ipa = value.wordParts = null;
+    entry.outputText = JSON.stringify(value);
+    check(entry.outputText);
+    entry.status = 'complete';
+  } catch {
+    entry.outputText = '';
+    entry.status = 'error';
+    entry.errorMessage = 'Learning could not finish. Check your key and model, then retry.';
+  }
+  update();
+}

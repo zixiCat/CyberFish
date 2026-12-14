@@ -95,23 +95,17 @@ export const CommandConsole = () => {
   );
 
   useEffect(() => {
-    if (window.location.hash === '#execution-log') {
+    const anchor = window.location.hash.slice(1);
+    if (anchor === 'execution-log') {
       setOutputState({ outputOpen: true });
       workspaceNavigationRef.current?.navigateTo(COMMAND_LIBRARY_ANCHOR);
+    } else if (anchor === COMMAND_LIBRARY_ANCHOR || anchor === 'command-output') {
+      document.getElementById(COMMAND_LIBRARY_ANCHOR)?.scrollIntoView();
+      focusFilterInput();
+    } else if (!anchor || anchor === LEARN_ANCHOR) {
+      focusWorkspaceInput(LEARN_ANCHOR);
     }
-  }, [setOutputState]);
-
-  useEffect(() => {
-    const focusFilterWhenCommandLibraryIsActive = () => {
-      if (window.location.hash.slice(1) === COMMAND_LIBRARY_ANCHOR) {
-        requestAnimationFrame(focusFilterInput);
-      }
-    };
-
-    return () => {
-      window.removeEventListener('focus', focusFilterWhenCommandLibraryIsActive);
-    };
-  }, [focusFilterInput]);
+  }, [focusFilterInput, focusWorkspaceInput, setOutputState]);
 
   return (
     <>
@@ -127,6 +121,9 @@ export const CommandConsole = () => {
         onAfterClose={focusPaletteDestination}
       />
       <main className="workspace-content">
+        <div id={LEARN_ANCHOR} className="workspace-section">
+          <LearnPanel ref={learnRef} onEntry={showSelectionAssistant} />
+        </div>
         <div id={COMMAND_LIBRARY_ANCHOR} className="workspace-section">
           <CommandListPanel
             filter={filter}
@@ -147,9 +144,6 @@ export const CommandConsole = () => {
               />
             }
           />
-        </div>
-        <div id={LEARN_ANCHOR} className="workspace-section">
-          <LearnPanel ref={learnRef} onEntry={showSelectionAssistant} />
         </div>
       </main>
     </>

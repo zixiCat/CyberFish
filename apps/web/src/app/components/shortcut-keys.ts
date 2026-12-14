@@ -14,8 +14,11 @@ export type AppShortcut = 'pet-sync' | 'settings' | 'reference' | 'hints' | 'pri
 export const resolveShortcutSection = (focusedId: string | undefined, focusVisible: boolean, activeId: string | undefined, hashId: string) => {
   const sections = ['command-library', 'learn'];
   return [focusVisible ? focusedId : undefined, activeId, hashId]
-    .map(id => id && ['selection-assistant', 'translation'].includes(id) ? 'learn' : id)
-    .find((id) => id && sections.includes(id)) ?? 'command-library';
+    .map(id => {
+      if (id === 'command-output' || id === 'execution-log') return 'command-library';
+      return id && ['selection-assistant', 'translation'].includes(id) ? 'learn' : id;
+    })
+    .find((id) => id && sections.includes(id)) ?? 'learn';
 };
 
 export const getAppShortcut = (event: ShortcutKey, includeRepeats = false): AppShortcut | undefined => {

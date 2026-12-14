@@ -7,7 +7,6 @@ import { AnimatedList } from '../../components/animation/animated-list';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 
 const canonicalAnchor = (anchor: string) => ['selection-assistant', 'translation'].includes(anchor) ? 'learn' : anchor;
-const getCurrentWorkspace = (href: string) => href ? `#${canonicalAnchor(href.replace(/^#/, ''))}` : '#command-library';
 
 export interface WorkspaceNavigationHandle {
   navigateTo: (anchor: string) => void;
@@ -33,6 +32,7 @@ const navigationItems = [
   },
 ];
 const WORKSPACE_ANCHORS = navigationItems.map(({ key }) => key);
+const getCurrentWorkspace = (href: string) => href ? `#${canonicalAnchor(href.replace(/^#/, ''))}` : navigationItems[0].href;
 
 export const WorkspaceNavigation = forwardRef<WorkspaceNavigationHandle, WorkspaceNavigationProps>(
   ({ onNavigate }, ref) => {
@@ -106,9 +106,8 @@ export const WorkspaceNavigation = forwardRef<WorkspaceNavigationHandle, Workspa
         return;
       }
 
-      const currentAnchor = window.location.hash.slice(1);
-      const currentIndex = WORKSPACE_ANCHORS.indexOf(currentAnchor);
-      const startIndex = currentIndex === -1 ? WORKSPACE_ANCHORS.indexOf('command-library') : currentIndex;
+      const currentAnchor = window.location.hash === '#command-output' ? 'command-library' : window.location.hash.slice(1);
+      const startIndex = Math.max(0, WORKSPACE_ANCHORS.indexOf(currentAnchor));
       const direction = event.shiftKey ? -1 : 1;
       const nextIndex = (startIndex + direction + WORKSPACE_ANCHORS.length) % WORKSPACE_ANCHORS.length;
 
