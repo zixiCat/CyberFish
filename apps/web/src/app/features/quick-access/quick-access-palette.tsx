@@ -89,7 +89,8 @@ export const QuickAccessPalette = ({ commands, isLoadingCommands, isRunning, onA
         }
       }}
       title={<span className="sr-only">Search CyberFish</span>}
-      classNames={{ header: 'sr-only' }}
+      mask={{ blur: false, closable: true }}
+      classNames={{ header: 'sr-only', mask: 'bg-transparent!' }}
       styles={{ container: { padding: 0, borderRadius: token.borderRadiusLG, overflow: 'hidden' } }}
       style={{ top: 'min(12vh, 90px)' }}
       width={560}

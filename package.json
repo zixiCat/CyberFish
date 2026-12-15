@@ -54,7 +54,8 @@
     ],
     "asarUnpack": [
       "node_modules/uiohook-napi/prebuilds/**/*",
-      "node_modules/ffplay-static/bin/**/*"
+      "node_modules/ffplay-static/bin/**/*",
+      "node_modules/@koromix/koffi-win32-*/**/*.node"
     ],
     "win": {
       "target": "nsis",
@@ -78,6 +79,7 @@
     "fastify-plugin": "~5.0.1",
     "ffplay-static": "^3.2.2",
     "fs-extra": "^11.3.6",
+    "koffi": "3.5.0",
     "lucide-react": "^0.562.0",
     "match-sorter": "^8.3.0",
     "motion": "^12.26.2",

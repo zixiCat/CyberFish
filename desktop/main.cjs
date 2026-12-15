@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu } = require('electron');
 const path = require('node:path');
 const { readPaletteShortcut, registerQuickAccess } = require('./quick-access.cjs');
+const { loadForegroundWindow } = require('./foreground-window.cjs');
 const { configureUserData, prepareWorkspace, loadWorkspaceEnvironment } = require('./workspace.cjs');
 const { registerSettings } = require('./settings.cjs');
 
@@ -67,6 +68,7 @@ const start = async () => {
   registerQuickAccess({
     app, globalShortcut, ipcMain, getWindow: () => mainWindow,
     shortcut: readPaletteShortcut(),
+    foreground: loadForegroundWindow(),
   });
   registerSettings({ app, ipcMain, getWindow: () => mainWindow });
 };

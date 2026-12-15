@@ -14,7 +14,9 @@ export const useQuickAccessShortcuts = () => {
       useSettingsStore.getState().close();
       usePetSyncStore.getState().close();
       open();
-      requestAnimationFrame(() => document.getElementById('quick-access-search')?.focus());
+      requestAnimationFrame(() => {
+        if (useQuickAccessStore.getState().isOpen) document.getElementById('quick-access-search')?.focus();
+      });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229 || event.altKey || event.shiftKey) return;
@@ -25,7 +27,11 @@ export const useQuickAccessShortcuts = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     const desktop = (window.cyberfishDesktop ?? window.cybercat)?.quickAccess;
-    const unsubscribe = desktop?.onOpen(show);
+    const unsubscribe = desktop?.onOpen(show, useQuickAccessStore.getState().close);
+    // Escape, outside clicks and actions all end the current desktop session.
+    const unsubscribeClose = desktop && useQuickAccessStore.subscribe((state, previous) => {
+      if (previous.isOpen && !state.isOpen) desktop.notifyClosed?.();
+    });
     let active = true;
     void desktop?.getShortcut().then(({ shortcut, available }) => {
       if (active) setDesktopShortcut(shortcut, available);
@@ -34,6 +40,7 @@ export const useQuickAccessShortcuts = () => {
       active = false;
       window.removeEventListener('keydown', onKeyDown);
       unsubscribe?.();
+      unsubscribeClose?.();
     };
   }, [open, setDesktopShortcut]);
 };
