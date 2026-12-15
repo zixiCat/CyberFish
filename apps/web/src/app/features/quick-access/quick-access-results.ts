@@ -1,4 +1,3 @@
-import { matchSorter } from 'match-sorter';
 import type { CommandDefinition } from '../commands/types';
 
 export type WorkspaceAnchor = 'command-library' | 'command-output' | 'learn' | 'selection-assistant' | 'translation';
@@ -29,12 +28,32 @@ const tools = [
   { anchor: 'pet-sync', title: 'Sync fish girl animations', description: 'Get new character actions and animated expressions · Alt+U', icon: 'settings', keywords: 'companion pet sync update animations emotions actions expressions fish girl' },
 ] satisfies { anchor: WorkspaceAnchor | 'keyboard-shortcuts' | 'settings' | 'pet-sync'; title: string; description: string; icon: QuickAccessResult['icon']; keywords: string }[];
 
+const searchWords = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+const rankMatches = <T>(items: T[], terms: string[], fields: (item: T) => string[]): T[] => {
+  if (!terms.length) return [];
+  const phrase = terms.join(' ');
+  return items.flatMap(item => {
+    const tokens = fields(item).map(searchWords);
+    const words = tokens.flat();
+    if (!terms.every(term => words.some(word => word.startsWith(term)))) return [];
+
+    // Keep phrases within one field, even when individual terms can match across fields.
+    const phrases = tokens.map(field => field.join(' '));
+    const hasPhrase = (field: string) => (' ' + field + ' ').includes(' ' + phrase + ' ');
+    const score = phrases[0] === phrase ? 5
+      : hasPhrase(phrases[0]) ? 4
+      : phrases.some(hasPhrase) ? 3
+      : terms.every(term => words.includes(term)) ? 2
+      : terms.every(term => tokens[0].some(word => word.startsWith(term))) ? 1 : 0;
+    return [{ item, score }];
+  }).sort((a, b) => b.score - a.score).map(match => match.item);
+};
+
 export const buildQuickAccessResults = (query: string, commands: CommandDefinition[], isRunning = false): QuickAccessResult[] => {
   const text = query.trim();
-  const words = text.split(/\s+/).filter(Boolean);
-  const matchedTools = words.reduce((items, word) => matchSorter(items, word, {
-    keys: ['title', 'description', 'keywords'], threshold: matchSorter.rankings.MATCHES,
-  }), tools);
+  const words = searchWords(text);
+  const matchedTools = text ? rankMatches(tools, words, tool => [tool.title, tool.description, tool.keywords]) : tools;
   const results: QuickAccessResult[] = matchedTools.map((tool): QuickAccessResult => ({
     id: tool.anchor, group: 'Tools', title: tool.title, description: tool.description, icon: tool.icon,
     action: tool.anchor === 'keyboard-shortcuts' ? { kind: 'shortcuts' }
@@ -43,9 +62,7 @@ export const buildQuickAccessResults = (query: string, commands: CommandDefiniti
   }));
   if (!text) return results;
 
-  const matchedCommands = words.reduce((items, word) => matchSorter(items, word, {
-    keys: ['name', 'command', 'folder'], threshold: matchSorter.rankings.MATCHES,
-  }), commands);
+  const matchedCommands = rankMatches(commands, words, command => [command.name, command.command, command.folder]);
   results.push(...matchedCommands.map((command): QuickAccessResult => ({
     id: `command:${command.name}`, group: 'Saved commands', title: command.name, description: command.command,
     icon: 'command', action: { kind: 'command', command }, disabled: isRunning,

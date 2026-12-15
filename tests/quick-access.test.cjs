@@ -10,6 +10,7 @@ const { buildQuickAccessResults } = require('../apps/web/src/app/features/quick-
 const commands = [
   { name: 'qwen-embed-test', command: 'bash commands/xgd/qwen-embed-test.bash', folder: 'xgd' },
   { name: 'qwen-chat-llm-test', command: 'bash commands/xgd/qwen-chat-llm-test.bash', folder: 'xgd' },
+  { name: 'xgd-qwen-chat-omni-test', command: 'bash ./commands/xgd/qwen-chat-omni-test.bash', folder: 'xgd' },
 ];
 
 test('empty input offers tools without a text submission or an accidental command run', () => {
@@ -60,6 +61,37 @@ test('command search matches names, paths, and folders independently of case and
   const results = buildQuickAccessResults('EMBED XGD', commands).filter(result => result.group === 'Saved commands');
   assert.equal(results.length, 1);
   assert.equal(results[0].action.command, commands[0]);
+});
+
+test('how to keeps only the contextual action, without unrelated tools or saved commands', () => {
+  for (const query of ['how to', 'how', 'how output', 'qwn cht', 'hat omni', 'qwen missing', '...']) {
+    const results = buildQuickAccessResults(query, commands);
+    assert.deepEqual(results.map(item => item.id), ['learn-text'], query);
+    assert.equal(results[0].group, 'Actions');
+    assert.deepEqual(results[0].action, { kind: 'learn', text: query });
+  }
+});
+
+test('word prefixes match across label, description, alias and command path boundaries', () => {
+  for (const query of ['show out', 'comm out', 'logs comm']) {
+    assert.deepEqual(buildQuickAccessResults(query, commands).map(item => item.id), ['command-output', 'learn-text']);
+  }
+  for (const query of ['qwen-chat-om', 'OMN qwe', 'bash ./commands/xgd/qwen-chat-omni']) {
+    assert.deepEqual(buildQuickAccessResults(query, commands).map(item => item.id), [
+      'command:xgd-qwen-chat-omni-test', 'learn-text',
+    ]);
+  }
+});
+
+test('exact names and contiguous phrases rank above scattered terms and prefixes', () => {
+  const named = ['howard-tool', 'to-show-how', 'guide-how-to-test', 'how-to'].map(name => ({
+    name, command: 'bash ./guide.bash', folder: 'zixiCat',
+  }));
+  assert.deepEqual(buildQuickAccessResults('  HOW   to ', [...commands, ...named]).map(item => item.id), [
+    'command:how-to', 'command:guide-how-to-test', 'command:to-show-how', 'command:howard-tool', 'learn-text',
+  ]);
+  assert.equal(buildQuickAccessResults('command library', commands)[0].id, 'command-library');
+  assert.equal(buildQuickAccessResults('learning', commands)[0].id, 'learn');
 });
 
 test('arbitrary text offers one unified learning action and preserves the exact request', () => {
