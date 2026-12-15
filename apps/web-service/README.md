@@ -18,12 +18,11 @@ This is a separate Node 24 process for the authenticated CyberFish Site. Run it 
 | `FISH_WEB_TOKEN` | Independent random 32-byte shared secret, encoded as 64 lowercase hex characters |
 | `FISH_WEB_STORE_KEY` | Different random 32-byte encryption key, same encoding, retained across restarts on the service host only |
 | `FISH_WEB_DATA` | Absolute path to private persistent storage |
-| `FISH_WEB_MODEL` | Initial text model identifier |
+| `FISH_WEB_MODEL` | Optional initial text model identifier, defaults to `gpt-6.1-terra` |
 | `FISH_WEB_COMMANDS` | Comma-separated subset of the exact operation names below. No wildcard or default |
-| `FISH_WEB_LEARNING_BASE` | Optional trusted HTTPS API base for the Responses API, including any version prefix |
 | `FISH_WEB_COMMAND_BASE` | Optional trusted HTTPS API base for the Qwen checks, including any version prefix |
 
-Use separate provider bases and per-user keys. Configure only trusted providers that can receive the corresponding keys. Bases must not contain credentials, queries or fragments. Redirects are rejected. Missing provider configuration disables those operations. Changing providers requires users to replace keys. Back up the encryption key separately. Loss of that key makes stored settings unreadable.
+Learning uses the official OpenAI Responses API with the user's OpenAI key. The retired FISH_WEB_LEARNING_BASE setting no longer selects a destination. Keys bound to a different provider stay inactive until explicitly replaced or cleared. For XGD only, set a trusted HTTPS command base without credentials, queries or fragments. Missing XGD configuration leaves Learning and local text statistics available. Redirects are rejected. Changing providers requires users to replace keys. Back up the encryption key separately. Loss of that key makes stored settings unreadable.
 
 ## Commands
 
@@ -33,6 +32,8 @@ Use separate provider bases and per-user keys. Configure only trusted providers 
 - `xgd-qwen-rerank-test` displays the returned document order and scores.
 
 Provider calls may incur charges. Each Qwen operation takes an empty argument object. View shows the fixed payload before running. Clipboard commands stay on Windows. No shell, executable path, user-specified destination or desktop bridge is available.
+
+The standalone service restricts XGD requests to its operator-configured destination. The private hosted Site runs independently and stores the command URL and key per web account. Both use the same server-only modules `web-providers.mjs` and `web-operations.mjs`. Keep their Site copies under `worker/` identical when publishing.
 
 ## Validation and trust boundary
 

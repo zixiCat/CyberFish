@@ -1,3 +1,4 @@
+import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Type } from '@sinclair/typebox';
@@ -42,16 +43,22 @@ export async function learn(inputText, settings, endpoint, request, emit, check)
   update();
   try {
     let response;
-    for (const effort of ['none', 'minimal', 'low']) {
+    let effort = 'none';
+    for (;;) {
       response = await request(endpoint, 'responses', settings.learningKey, {
-        model: settings.model, instructions, input: inputText, stream: true, store: false, reasoning: { effort },
+        model: settings.model, instructions, input: inputText, stream: true, store: false, ...(effort && { reasoning: { effort } }),
       });
       if (response.ok) break;
-      if (response.status !== 400 || effort === 'low') throw new Error();
+      if (response.status !== 400) throw new Error();
       const reader = response.body.getReader();
       const error = await reader.read();
       await reader.cancel();
-      if (!/reasoning|effort/i.test(new TextDecoder().decode(error.value))) throw new Error();
+      const message = new TextDecoder().decode(error.value);
+      let detail;
+      try { detail = JSON.parse(message).error; } catch { detail = { message }; }
+      const next = nextReasoning(settings.model, effort, response.status, detail);
+      if (!next) throw new Error();
+      effort = next === 'omit' ? undefined : next;
     }
     let output = '';
     entry.status = 'streaming';

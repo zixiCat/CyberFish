@@ -6,6 +6,7 @@ import { PassThrough } from 'node:stream';
 import { describe, settingsSchema, settingsStore } from './settings.mjs';
 import { catalog, run, runSchema } from './operations.mjs';
 import { learn } from './learning.mjs';
+import { openAIBase, defaultTextModel, commandProvider } from './web-providers.mjs';
 
 function provider(value) {
   if (!value) return null;
@@ -16,12 +17,13 @@ function provider(value) {
 
 export async function createWebService(env, transport = fetch) {
   const { FISH_WEB_TOKEN: token, FISH_WEB_STORE_KEY: encryption, FISH_WEB_DATA: directory,
-    FISH_WEB_COMMANDS: names, FISH_WEB_MODEL: model } = env;
+    FISH_WEB_COMMANDS: names, FISH_WEB_MODEL: model = defaultTextModel } = env;
   if (!/^[a-f0-9]{64}$/.test(token ?? '') || !/^[a-f0-9]{64}$/.test(encryption ?? '') || encryption === token ||
       !isAbsolute(directory || '') || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/.test(model ?? '')) throw new Error();
   const expected = Buffer.from('Bearer ' + token);
-  const learning = provider(env.FISH_WEB_LEARNING_BASE);
-  const commands = provider(env.FISH_WEB_COMMAND_BASE);
+  const learning = provider(openAIBase);
+  // A standalone server accepts only its operator-approved XGD destination.
+  const commands = provider(commandProvider(env.FISH_WEB_COMMAND_BASE));
   catalog(names, commands, false);
   const store = await settingsStore(directory, Buffer.from(encryption, 'hex'), model, learning, commands);
   const app = Fastify({ logger: false, bodyLimit: 24576, ajv: { customOptions: {
@@ -48,17 +50,21 @@ export async function createWebService(env, transport = fetch) {
 
   const available = settings => catalog(names, commands, settings.commandKey);
   app.get('/capabilities', async req => ({
-    learning: !!(learning && (await store.read(req.subject)).learningKey), speech: false,
-    message: learning ? '' : 'Learning provider is not configured.',
+    learning: !!(await store.read(req.subject)).learningKey, speech: false,
+    message: '',
   }));
-  const display = settings => ({ ...describe(settings), learningAvailable: !!learning, commandsAvailable: !!commands });
+  const display = settings => ({ ...describe(settings), learningAvailable: true, commandsAvailable: !!commands });
   app.get('/settings', async req => display(await store.read(req.subject)));
   app.post('/settings', { schema: { body: settingsSchema } }, async (req, reply) => {
     const { learningKey, commandKey, clearLearning, clearCommand } = req.body;
-    if ((learningKey && (clearLearning || !learning)) || (commandKey && (clearCommand || !commands)))
+    if ((learningKey && clearLearning) || (commandKey && (clearCommand || !commands)) ||
+        (learningKey && learningKey === commandKey))
       return deny(reply, 400, 'Check provider availability and key selections.');
+    const old = await store.read(req.subject);
+    if ((learningKey && learningKey === old.commandKey) || (commandKey && commandKey === old.learningKey))
+      return deny(reply, 400, 'Use separate provider keys.');
     const result = await store.update(req.subject, req.body);
-    return result ? { ...result, learningAvailable: !!learning, commandsAvailable: !!commands }
+    return result ? { ...result, learningAvailable: true, commandsAvailable: !!commands }
       : deny(reply, 409, 'Settings changed. Reload before saving.');
   });
 

@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openAIBase, nextReasoning, commandProvider } from './web-providers.mjs';
 import { createWebService } from './server.mjs';
 
 const secret = () => randomBytes(32).toString('hex');
@@ -25,7 +26,7 @@ test('authenticated allowlist and Learning use only configured routes with isola
   let echo = false;
   const transport = async (url, init) => {
     const payload = JSON.parse(init.body);
-    const learning = url === config.FISH_WEB_LEARNING_BASE + '/responses';
+    const learning = url === openAIBase + '/responses';
     requests.push({ route: new URL(url).pathname, keyOK: init.headers.authorization === 'Bearer ' +
       (learning ? learningKey : commandKey), model: payload.model, redirect: init.redirect });
     if (learning) {
@@ -66,8 +67,20 @@ test('authenticated allowlist and Learning use only configured routes with isola
   }
   const chat = await post('/selection-assistant/run', { inputText: 'fixture' });
   assert.match(chat.body, /"status":"complete"/);
-  assert.deepEqual(requests.map(r => r.route), ['/chat/completions','/chat/completions','/embeddings','/rerank','/responses','/responses']);
+  assert.deepEqual(requests.map(r => r.route), ['/chat/completions','/chat/completions','/embeddings','/rerank','/v1/responses','/v1/responses']);
   assert(requests.every(r => r.keyOK && r.redirect === 'error'));
+  const independent = await createWebService({ ...config, FISH_WEB_COMMAND_BASE: undefined,
+    FISH_WEB_LEARNING_BASE: undefined, FISH_WEB_COMMANDS: 'text-stats,' + commands[0] }, transport);
+  t.after(() => independent.close());
+  const other = { ...headers, 'x-fish-subject': secret() };
+  const request = (url, payload) => independent.inject({ method: 'POST', url, payload, headers: other });
+  const saved = (await request('/settings', { model: 'sample', revision: 'new', learningKey })).json();
+  assert(saved.learningConfigured && !saved.commandsAvailable);
+  assert.match((await request('/selection-assistant/run', { inputText: 'fixture' })).body, /"status":"complete"/);
+  assert.match((await request(path('text-stats'), { text: 'fixture' })).body, /event: stdout/);
+  assert.equal((await request(path(commands[0]), {})).statusCode, 409);
+  assert.equal(nextReasoning('gpt-6.1-terra', 'none', 400, { param: 'reasoning', code: 'unsupported_parameter' }), null);
+  assert.equal(commandProvider(openAIBase), '');
   echo = true;
   const changed = await createWebService({ ...config, FISH_WEB_COMMAND_BASE: endpoint() }, transport);
   t.after(() => changed.close());

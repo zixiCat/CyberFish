@@ -11,8 +11,8 @@ export const settingsSchema = Type.Object({
   clearLearning: Type.Optional(Type.Boolean()), clearCommand: Type.Optional(Type.Boolean()),
 }, { additionalProperties: false });
 
-export const describe = ({ revision, model, learningKey, commandKey }) => ({
-  revision, model, learningConfigured: !!learningKey, commandConfigured: !!commandKey,
+export const describe = ({ revision, model, learningKey, commandKey, legacyLearning }) => ({
+  revision, model, legacyLearning: !!legacyLearning, learningConfigured: !!learningKey, commandConfigured: !!commandKey,
 });
 
 export async function settingsStore(directory, key, defaultModel, learning, commands) {
@@ -34,7 +34,10 @@ export async function settingsStore(directory, key, defaultModel, learning, comm
     cipher.setAuthTag(data.subarray(12, 28));
     const stored = JSON.parse(Buffer.concat([cipher.update(data.subarray(28)), cipher.final()]).toString());
     // An operator changing a destination cannot silently redirect an existing key.
-    if (stored.learningId !== learningId) stored.learningKey = '';
+    if (stored.learningId !== learningId && stored.learningKey) {
+      stored.legacyLearning = { id: stored.learningId, key: stored.learningKey };
+      stored.learningKey = '';
+    }
     if (stored.commandId !== commandId) stored.commandKey = '';
     return stored;
   }
@@ -46,6 +49,7 @@ export async function settingsStore(directory, key, defaultModel, learning, comm
       learningKey: changes.clearLearning ? '' : changes.learningKey || old.learningKey,
       commandKey: changes.clearCommand ? '' : changes.commandKey || old.commandKey,
     };
+    if (old.legacyLearning && !changes.clearLearning && !changes.learningKey) next.legacyLearning = old.legacyLearning;
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', key, iv);
     cipher.setAAD(Buffer.from(id));
