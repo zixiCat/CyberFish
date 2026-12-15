@@ -15,6 +15,7 @@ const settingsSections = [
     'LEARN_IMAGE_ENABLED', 'LEARN_IMAGE_MODEL', 'LEARN_IMAGE_SIZE', 'LEARN_IMAGE_QUALITY',
     'LEARN_IMAGE_COMPLEXITY', 'LEARN_IMAGE_FRAMES', 'LEARN_IMAGE_FRAME_MS',
   ] },
+  { id: 'commands', title: 'Commands', keys: ['XGD_LLM_BASE_URL', 'XGD_LLM_API_KEY'] },
   { id: 'shortcuts', title: 'Keyboard shortcuts', keys: [
     'SELECTION_ASSISTANT_SHORTCUT', 'SELECTION_SPEAKER_SHORTCUT', 'CYBERFISH_PALETTE_SHORTCUT',
   ] },

@@ -73,6 +73,76 @@ test('API keys can be replaced and explicitly cleared without being returned', a
   assert.equal(cleared.json().fields.find(field => field.key === 'OPENAI_API_KEY').configured, false);
 });
 
+test('Commands shows both saved provider fields without exposing the local URL or key', async t => {
+  const f = await fixture(t, 'XGD_LLM_BASE_URL=https://private.test/v1\nXGD_LLM_API_KEY=private-command-key\n');
+  const response = await f.get();
+  assert.doesNotMatch(response.payload, /private\.test|private-command-key/);
+  const document = response.json();
+  const html = require('./fixtures/settings-dialog.cjs').renderSettings(document);
+  assert.match(html, /href="#settings-section-commands"/);
+  assert.match(html, /id="settings-section-commands"/);
+  for (const key of ['XGD_LLM_BASE_URL', 'XGD_LLM_API_KEY']) {
+    const field = document.fields.find(item => item.key === key);
+    assert.ok(field.secret && field.configured && field.value === '');
+    assert.match(html, new RegExp(`<input(?=[^>]*id="setting-${key}")(?=[^>]*type="password")`));
+  }
+  assert.match(html, /Clear saved URL/);
+  assert.match(html, /Clear saved key/);
+  const draft = { XGD_LLM_BASE_URL: ' ', XGD_LLM_API_KEY: '', SELECTION_ASSISTANT_MODEL: 'model' };
+  const updates = buildSettingsUpdates(document, draft, []);
+  assert.deepEqual(updates, { SELECTION_ASSISTANT_MODEL: 'model' });
+  assert.equal((await f.save(document, updates)).statusCode, 200);
+  assert.equal((await f.read()).XGD_LLM_API_KEY, 'private-command-key');
+  assert.equal((await f.read()).XGD_LLM_BASE_URL, 'https://private.test/v1');
+});
+
+test('local command provider settings persist, rotate and clear independently of OpenAI', async t => {
+  const f = await fixture(t);
+  const initial = (await f.get()).json();
+  const draft = { XGD_LLM_BASE_URL: ' https://private.test/api/v1/// ', XGD_LLM_API_KEY: ' private-command-key ' };
+  const saved = await f.save(initial, buildSettingsUpdates(initial, draft, []));
+  assert.equal(saved.statusCode, 200);
+  assert.doesNotMatch(saved.payload, /private\.test|private-command-key/);
+  assert.equal(saved.json().restartRequired, true);
+  const env = {};
+  loadWorkspaceEnvironment(f.directory, env);
+  assert.equal(env.XGD_LLM_BASE_URL, 'https://private.test/api/v1');
+  assert.equal(env.XGD_LLM_API_KEY, 'private-command-key');
+  const rotated = await f.save(saved.json(), { XGD_LLM_API_KEY: 'rotated-key' });
+  assert.equal(rotated.statusCode, 200);
+  assert.equal((await f.read()).XGD_LLM_API_KEY, 'rotated-key');
+  const next = await f.save(rotated.json(), { XGD_LLM_BASE_URL: 'https://second.test', XGD_LLM_API_KEY: 'new-key' });
+  assert.equal(next.statusCode, 200);
+  assert.doesNotMatch(next.payload, /second\.test|new-key|rotated-key/);
+  const cleared = await f.save(next.json(), buildSettingsUpdates(next.json(), {}, Object.keys(draft)));
+  assert.equal(cleared.statusCode, 200);
+  loadWorkspaceEnvironment(f.directory, env);
+  assert.equal(env.XGD_LLM_BASE_URL, '');
+  assert.equal(env.XGD_LLM_API_KEY, '');
+  assert.equal(env.OPENAI_API_KEY, 'sentinel-private-key');
+});
+
+test('invalid destinations and silent command key transfers leave the workspace unchanged', async t => {
+  const source = 'XGD_LLM_BASE_URL=https://private.test/v1\nXGD_LLM_API_KEY=private-command-key\n';
+  const f = await fixture(t, source);
+  const document = (await f.get()).json();
+  for (const updates of [
+    { XGD_LLM_BASE_URL: 'https://other.test' }, { XGD_LLM_BASE_URL: '' },
+    { XGD_LLM_BASE_URL: '', XGD_LLM_API_KEY: 'new-key' },
+    { XGD_LLM_API_KEY: 'invalid key' }, { XGD_LLM_API_KEY: "invalid'key" },
+    ...['http://other.test', 'https://user:password@other.test', 'https://other.test/?key=secret',
+      'https://other.test/#fragment', "https://other.test/'", 'https://{one,two}.test', 'invalid']
+      .map(XGD_LLM_BASE_URL => ({ XGD_LLM_BASE_URL, XGD_LLM_API_KEY: 'new-key' })),
+  ]) {
+    const response = await f.save(document, updates);
+    assert.equal(response.statusCode, 400);
+    assert.doesNotMatch(response.payload, /private\.test|other\.test|private-command-key|new-key|password/);
+  }
+  assert.equal(await fs.readFile(f.filePath, 'utf8'), source);
+  assert.equal((await f.save(document, { XGD_LLM_BASE_URL: 'https://other.test', XGD_LLM_API_KEY: '' })).statusCode, 200);
+  assert.equal((await f.read()).XGD_LLM_API_KEY, '');
+});
+
 test('stale and concurrent saves cannot overwrite another edit', async t => {
   const f = await fixture(t);
   const document = (await f.get()).json();

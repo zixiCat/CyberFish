@@ -15,6 +15,7 @@ interface SettingsFieldProps {
 export const SettingsField = ({ field, value, cleared, disabled, onChange, onClear }: SettingsFieldProps) => {
   const { token } = theme.useToken();
   const id = `setting-${field.key}`;
+  const secretName = field.key.endsWith('_BASE_URL') ? 'URL' : 'key';
   const inputProps = {
     id, value, disabled: disabled || cleared,
     onChange: (event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value),
@@ -30,18 +31,18 @@ export const SettingsField = ({ field, value, cleared, disabled, onChange, onCle
         {field.description && <p id={`${id}-help`} className="m-0 leading-5" style={{ color: token.colorTextSecondary }}>{field.description}</p>}
         <div className={`w-full ${controlWidth}`}>
           {field.secret ? (
-            <Input.Password {...inputProps} autoComplete="new-password"
-              placeholder={cleared ? 'Saved key will be cleared' : field.configured ? 'Saved key — enter a replacement' : 'Not configured'}
+            <Input.Password {...inputProps} autoComplete={secretName === 'URL' ? 'off' : 'new-password'}
+              placeholder={cleared ? `Saved ${secretName} will be cleared` : field.configured ? `Saved ${secretName} — leave blank to keep` : 'Not configured'}
               iconRender={(visible) => visible
-                ? <EyeOff size={16} aria-label="Hide entered key" />
-                : <Eye size={16} aria-label="Show entered key" />} />
+                ? <EyeOff size={16} aria-label={`Hide entered ${secretName}`} />
+                : <Eye size={16} aria-label={`Show entered ${secretName}`} />} />
           ) : field.options ? <Select id={id} aria-label={field.label} className="w-full" value={value || field.placeholder}
             disabled={disabled} options={field.options} onChange={onChange} /> : <Input {...inputProps} placeholder={field.placeholder} />}
         </div>
         {field.secret && field.configured && (
           <Checkbox checked={cleared} disabled={disabled} aria-label={`Clear saved ${field.label}`}
             onChange={(event) => onClear(event.target.checked)}>
-            Clear saved key
+            Clear saved {secretName}
           </Checkbox>
         )}
       </div>

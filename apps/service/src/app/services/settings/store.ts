@@ -16,7 +16,7 @@ const validateUpdates = (updates: Record<string, string>) => {
     if (key in imageChoices && value && !(imageChoices[key as keyof typeof imageChoices] as readonly string[]).includes(value)) {
       throw failure(400, 'Choose a supported learning image setting.');
     }
-    if (key.endsWith('BASE_URL') && value) {
+    if (key.endsWith('BASE_URL') && key !== 'XGD_LLM_BASE_URL' && value) {
       let url: URL;
       try { url = new URL(value); } catch { throw failure(400, 'Enter a valid base URL.'); }
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw failure(400, 'Base URLs must use HTTP or HTTPS without embedded credentials.');
@@ -28,6 +28,34 @@ const validateUpdates = (updates: Record<string, string>) => {
       try { parseHotkey(value); } catch { throw failure(400, 'Enter a valid selection shortcut, such as Ctrl+Shift+0.'); }
     }
   }
+};
+
+const commandProviderUpdates = (existing: NodeJS.Dict<string>, updates: Record<string, string>): Record<string, string> => {
+  const { XGD_LLM_BASE_URL: base, XGD_LLM_API_KEY: key } = updates;
+  if (base === undefined && !key) return {};
+
+  // The Windows scripts source .env in Bash. Keep these values single-quoted by encodeValue.
+  if (key && (!/^[!-~]+$/.test(key) || key.includes("'"))) {
+    throw failure(400, 'Use a Qwen command key without spaces, control characters or single quotes.');
+  }
+  const savedBase = existing.XGD_LLM_BASE_URL ?? '';
+  const destination = base ?? savedBase;
+  if (destination) {
+    let url: URL;
+    try { url = new URL(destination); } catch { throw failure(400, 'Enter a valid command provider base URL.'); }
+    // The scripts append the operation path and pass the result to curl with globbing enabled.
+    if (!/^https:\/\/[^/]/i.test(destination) || url.username || url.password ||
+        /[\s\\'?#{}]/.test(destination) || url.pathname.includes('[') || url.pathname.includes(']')) {
+      throw failure(400, 'Use an HTTPS command provider base without credentials, query parameters or fragments.');
+    }
+  } else if (key) {
+    throw failure(400, 'Set a command provider base URL before saving a Qwen command key.');
+  }
+  const normalized = destination.replace(/\/+$/, '');
+  if (existing.XGD_LLM_API_KEY && key === undefined && normalized !== savedBase.replace(/\/+$/, '')) {
+    throw failure(400, 'Replace or clear the saved Qwen command key when changing the command provider.');
+  }
+  return base === undefined ? {} : { XGD_LLM_BASE_URL: normalized };
 };
 
 export const createSettingsStore = (filePath: string) => {
@@ -55,7 +83,7 @@ export const createSettingsStore = (filePath: string) => {
     if (revision !== revisionOf(source)) throw failure(409, 'Settings changed elsewhere. Reload settings before saving.');
     let next: string;
     const existing = parseEnv(source);
-    const replacements = { ...updates };
+    const replacements = { ...updates, ...commandProviderUpdates(existing, updates) };
     for (const key of Object.keys(updates)) {
       const legacy = legacySettings[key as SettingKey];
       if (legacy && Object.hasOwn(existing, legacy)) replacements[legacy] = '';

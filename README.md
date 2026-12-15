@@ -303,6 +303,8 @@ Run the translation regression checks with `npm run test:translation`.
 
 ## Commands
 
+In the Windows app, open **Settings → Commands** to set the Qwen provider's HTTPS API base (including any version prefix) and command key. CyberFish stores them in the local workspace `.env` as `XGD_LLM_BASE_URL` and `XGD_LLM_API_KEY`. Leave a field blank to keep its saved value. When changing providers, enter a replacement key or clear the saved key. Saving makes no provider request. The scripts run on Windows and contact the provider when you run a Qwen test.
+
 CyberFish discovers shell scripts directly from [commands/xgd](./commands/xgd) and [commands/zixiCat](./commands/zixiCat). They run from the repository root:
 
 ```sh

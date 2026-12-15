@@ -17,8 +17,10 @@ export const settingsCatalog = [
   { key: 'SELECTION_SPEAKER_BASE_URL', label: 'Speech base URL override', group: 'Speech', placeholder: '', description: 'Leave blank to use the shared OpenAI base URL.' },
   { key: 'CYBERFISH_PALETTE_SHORTCUT', label: 'Global Quick search shortcut', group: 'Desktop and commands', placeholder: 'CommandOrControl+Shift+Space', description: 'Ctrl+K always works inside CyberFish.' },
   { key: 'CYBERFISH_BASH_PATH', label: 'Bash executable', group: 'Desktop and commands', placeholder: 'Automatically find Git Bash', description: 'Full path to bash.exe, if needed.' },
-  { key: 'XGD_LLM_API_KEY', label: 'Command scripts API key', group: 'Command script settings', secret: true, placeholder: '', description: 'Used by command-library test scripts.' },
-  { key: 'XGD_LLM_BASE_URL', label: 'Command scripts base URL', group: 'Command script settings', placeholder: '', description: '' },
+  { key: 'XGD_LLM_BASE_URL', label: 'Command provider base URL', group: 'Commands', secret: true, placeholder: '',
+    description: 'Enter the HTTPS API base for the Qwen scripts, including any version prefix. Changing providers requires replacing or clearing the saved key.' },
+  { key: 'XGD_LLM_API_KEY', label: 'Qwen command key', group: 'Commands', secret: true, placeholder: '',
+    description: 'Saved on this PC. Running a Qwen script sends its test request to this provider and may incur charges.' },
   ...Object.entries(imageChoices).map(([key, values]) => ({
     key: key as keyof typeof imageChoices, label: ({
       LEARN_IMAGE_ENABLED: 'Generate word GIFs', LEARN_IMAGE_MODEL: 'Image model', LEARN_IMAGE_SIZE: 'Frame size',
