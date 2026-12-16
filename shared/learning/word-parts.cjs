@@ -56,6 +56,7 @@ const clean = value => typeof value === 'string' ? value.trim().replace(/\s+/g, 
 const hyphens = text => text.replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, '-');
 const shortEnglish = (text, length, words) => text && text.length <= length
   && text.split(' ').length <= words && /[a-z]/i.test(text) && !/\p{Script=Han}/u.test(text)
+  && !/^(?:no (?:reliable |useful |clear )?(?:split|breakdown|word parts)|cannot be split)\b/i.test(text)
   && !/^(?:unknown|uncertain|unclear|n\/a|null|none)\.?$/i.test(text);
 
 // Repair a supplied base only when one regular spelling change gives an
@@ -82,12 +83,14 @@ function alignSpelling(parts, spelling, kind) {
 function normalize(value, key) {
   const kind = clean(value?.kind).toLowerCase();
   if (!['morphology', 'origin', 'guide', 'mnemonic'].includes(kind)
-    || !Array.isArray(value.parts) || value.parts.length < 2 || value.parts.length > 6) return null;
+    || !Array.isArray(value.parts) || value.parts.length < (kind === 'mnemonic' ? 1 : 2) || value.parts.length > 6) return null;
   const parts = [];
   for (const part of value.parts) {
     const chunk = hyphens(clean(part?.chunk ?? part?.part)).replace(/^-\s+|\s+-$/g, '-');
     const meaning = clean(part?.meaning ?? part?.gloss);
-    if (chunk.length > 24 || !/^-?[a-z]+-?$/i.test(chunk) || !shortEnglish(meaning, 60, 8)) return null;
+    const whole = kind === 'mnemonic' && value.parts.length === 1;
+    if (chunk.length > 24 || !/^-?[a-z]+-?$/i.test(chunk)
+      || !shortEnglish(meaning, whole ? 100 : 60, whole ? 14 : 8)) return null;
     parts.push({ chunk, meaning });
   }
   if (!alignSpelling(parts, key.replaceAll('-', ''), kind)) return null;
@@ -101,12 +104,41 @@ function normalize(value, key) {
   return result;
 }
 
-function readWordParts(value, headword) {
+// A mnemonic is a teaching device even when a provider calls it an origin.
+// The historical n came from the preceding article in Middle English.
+function nonceAid(definition) {
+  if (/\b(occasion|coined|invented word|time being)\b/i.test(definition)) {
+    return { kind: 'mnemonic', parts: [{ chunk: 'nonce', meaning: 'just for this occasion' }] };
+  }
+  return { kind: 'mnemonic', parts: [
+    { chunk: 'N', meaning: 'number' }, { chunk: 'once', meaning: 'one time' },
+  ], sense: 'a value used only once' };
+}
+
+// Old snapshots may lack structured parts. Use the lesson's own visual
+// example without modifying the saved lesson or requesting another image.
+function displayWordParts(lesson) {
+  if (lesson.kind !== 'word') return null;
+  if (lesson.wordParts || !lesson.scene) return lesson.wordParts;
+  const cues = [lesson.scene, lesson.examples?.[0], lesson.simple].map(clean);
+  const cue = cues.find(text => shortEnglish(text, 100, 16))
+    || clean(lesson.simple).split(' ').slice(0, 14).join(' ').slice(0, 100) + '…';
+  return { kind: 'mnemonic', parts: [{ chunk: lesson.headword, meaning: cue }] };
+}
+
+function readWordParts(value, headword, definition = '') {
   const key = hyphens(clean(headword)).toLowerCase();
   if (!/^[a-z]+(?:-[a-z]+)*$/.test(key)) return null;
+  if (key === 'nonce') return nonceAid(clean(definition));
   const known = reviewed.get(key);
   if (known) return normalize(known, key);
-  const candidate = normalize(value, key);
+  let candidate = normalize(value, key);
+  // Preserve an explicit, usable mnemonic even if the split itself is malformed.
+  if (!candidate && clean(value?.kind).toLowerCase() === 'mnemonic') {
+    candidate = normalize({ kind: 'mnemonic', parts: [{ chunk: key, meaning: value.sense }] }, key);
+  }
+  if (key === 'resign' && /\b(quit|leave|step down|give up)\b/i.test(clean(definition))
+    && candidate?.parts.length > 1) return null;
   const local = fallback(key);
   if (!candidate || candidate.kind === 'mnemonic' || (local?.kind === 'guide' && !candidate.sense)) {
     return normalize(local, key) ?? candidate;
@@ -114,4 +146,4 @@ function readWordParts(value, headword) {
   return candidate;
 }
 
-module.exports = { readWordParts };
+module.exports = { readWordParts, displayWordParts };

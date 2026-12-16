@@ -1,1 +1,1 @@
-export { readWordParts, type WordParts } from '../../../../../../shared/learning/word-parts.cjs';
+export { readWordParts, displayWordParts, type WordParts } from '../../../../../../shared/learning/word-parts.cjs';

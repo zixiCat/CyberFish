@@ -24,7 +24,7 @@ export function parseLearningResult(output: string, input: string): LearningResu
   if (result && typeof result === 'object' && 'headword' in result && typeof result.headword === 'string') {
     const raw = result as Record<string, unknown>;
     // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
-    raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword) : null;
+    raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword, raw.simple) : null;
     if (raw.kind !== 'word' && raw.kind !== 'phrase') raw.examples = [];
     if (!Value.Check(rememberSchema, raw.remember)) delete raw.remember;
   }
@@ -52,7 +52,7 @@ kind (word|phrase|sentence|interpretation), headword (English word or short Engl
 ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
-wordParts (null, or {kind: morphology|origin|guide, parts: [{chunk, meaning}, ...], sense: string}),
+wordParts (null, or {kind: morphology|origin|guide|mnemonic, parts: [{chunk, meaning}, ...], sense: string}),
 examples (1-4 practical English uses for a word or phrase, [] for sentence or interpretation),
 scene (one simple visual action that demonstrates the specific meaning of the word or phrase and can loop),
 chinese: {meaning: Simplified Chinese meaning/translation, explanation: Simplified Chinese explanation}.
@@ -60,20 +60,27 @@ All fields outside chinese MUST contain English only, with IPA symbols permitted
 Do not put Chinese in examples, parentheses or other English fields.
 Never fabricate a correction for an already correct word or sentence. A synonym or style preference
 is a suggestion, not a correction. Keep an unchanged correct word's correction null.
-Do not invent etymology. For each word, look for useful parts before returning null.
+Do not invent etymology. Give every word a useful wordParts object for the sense being taught.
 Prefer a transparent base with affixes or a compound (morphology). For borrowed words,
 use documented historical components (origin) or a spelling-aligned teaching breakdown
 based on real roots (guide). A guide explains the meaning without implying that English
-formed the word directly from these pieces. Do not assign meanings to arbitrary syllables.
-Give 2-6 short spelling-aligned chunks, each with a plain English gloss of at most 8 words/60 characters.
+formed the word directly from these pieces. Never present invented associations as roots or history.
+For splits give 2-6 short spelling-aligned chunks, each with a plain English gloss of at most 8 words/60 characters.
 Use the surface spelling in chunk and explain the base in meaning, e.g. happi- (happy) + -ness (state of being).
 Check that the chunks spell the ENTIRE headword in order ignoring boundary hyphens. Include the
 prefix, base and suffix when meaningful. If a split fails this check, try a simpler reliable split.
 Use sense for the concise combined meaning in this context (at most 14 words/100 characters).
 Example for hypothetical: {"kind":"guide","parts":[{"chunk":"hypo-","meaning":"under"},
 {"chunk":"-thet-","meaning":"put/place"},{"chunk":"-ical","meaning":"relating to"}],"sense":"based on a supposition"}.
-For an opaque word or an ambiguous split with no clear sense, use null. Never infer re- + sign
-from resign meaning quit. Use null for phrase, sentence and interpretation. Do not supply a separate mnemonic field.
+If a reliable split is unavailable, use kind "mnemonic". Make a vivid spelling or sound
+association using familiar chunks. Gloss each as a memory cue and connect them to the meaning in sense.
+For bare nonce teach the computing sense (a one-use value), without unrelated slang.
+{"kind":"mnemonic","parts":[{"chunk":"N","meaning":"number"},{"chunk":"once","meaning":"one time"}],"sense":"a value used only once"}
+This is a memory trick, never an acronym or historical derivation. Keep such tricks out of the explanation.
+If a split would be forced, use ONE whole-word mnemonic with a concrete image or usage cue instead:
+{"kind":"mnemonic","parts":[{"chunk":"went","meaning":"yesterday I went home"}],"sense":"past of go"}.
+Never infer re- + sign from resign meaning quit. Never write a missing-split disclaimer.
+Use null for phrase, sentence and interpretation. Do not supply a separate mnemonic field.
 Approval is approv- (approve) + -al (act or result), with final e dropped. Do not invent ap + prov.
 Origin examples: reinforce = re- (again) + inforce (strengthen; older enforce), not re- + force
 with the letters in missing, and not a historical claim that in- simply means into here.

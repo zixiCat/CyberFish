@@ -52,7 +52,7 @@ function createLessonPreview(input, publish, secrets = []) {
       correction: live.correction === null || correction.toLowerCase() === input.toLowerCase() ? null : correction,
       suggestion: english(live.suggestion), casual: english(live.casual),
       similar: list(live.similar, 5), simple: english(live.simple), explanation: english(live.explanation),
-      wordParts: word && Object.hasOwn(live, 'wordParts') ? readWordParts(live.wordParts, headword) : null,
+      wordParts: word && Object.hasOwn(live, 'wordParts') ? readWordParts(live.wordParts, headword, live.simple) : null,
       examples: word || kind === 'phrase' ? list(live.examples, 4) : [],
     };
     const snapshot = JSON.stringify(preview);

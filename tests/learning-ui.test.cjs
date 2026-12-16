@@ -36,6 +36,7 @@ function resultFixture(result = word(), options = {}) {
       if (name === 'react') return { useId: () => 'chinese-fixture' };
       if (name === 'react-use') return { useSetState: () => [state, update => { state = { ...state, ...update }; }] };
       if (name === 'antd') return { Button: 'Button', message: { useMessage: () => [{ success() { feedback.push('success'); }, error() { feedback.push('error'); } }, null] } };
+      if (name === './word-parts') return partsModule;
       if (name === './use-result-copy') return copyHook;
       if (name.endsWith('/use-speech-playback')) return { useSpeechPlayback: () => ({ speak(text) { spoken = text; }, activeText: null, loading: false }) };
       if (name.endsWith('/speech-playback-button')) return { SpeechPlaybackButton: 'SpeechPlaybackButton' };
@@ -171,7 +172,7 @@ test('legacy prose and absent parts never become guessed chunks or a memory-asso
     assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, 'monopoly');
   }
   const memoryAid = { ...word(), headword: 'unhappy', wordParts: { kind: 'mnemonic', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'content' }] } };
-  assert.ok(JSON.stringify(resultFixture(memoryAid).render()).includes('Spelling aid: '));
+  assert.ok(copyTarget(resultFixture(memoryAid).render(), 'memory aid'));
 });
 
 test('compact etymology follows explanation directly and removed sections stay absent for new and saved results', async () => {
@@ -219,7 +220,20 @@ test('hypothetical renders one labeled inline guide and copies the meaning with 
   assert.doesNotMatch(JSON.stringify(tree), /How to remember|Memory association|Contrast|No established origin/i);
   const opaque = resultFixture({ ...word('qux'), wordParts: null }).render();
   assert.equal(copyTarget(opaque, 'etymology'), undefined);
-  assert.match(plain(opaque), /No reliable split/);
+  assert.match(plain(opaque), /Memory aid: qux.*Braces slide/);
+  assert.doesNotMatch(plain(opaque), /No reliable split/);
+});
+
+test('nonce shows one compact, copyable memory aid even in lessons saved without parts', async () => {
+  const fixture = resultFixture({ ...word('nonce'), wordParts: null, simple: 'A unique value.' });
+  const tree = fixture.render();
+  const row = copyTarget(tree, 'memory aid');
+  assert.equal(row.props.children[0].props.children, 'Memory aid: ');
+  assert.equal(copyTarget(tree, 'etymology'), undefined);
+  assert.deepEqual(nodes(row).filter(n => n.type === 'strong').map(n => n.props.children), ['N', 'once']);
+  await row.props.onClick(click);
+  assert.equal(fixture.copied(), 'Memory aid: N (number) + once (one time) → a value used only once');
+  assert.equal(nodes(tree).filter(n => n.type === 'MemoryGif').length, 1);
 });
 
 test('approval gains useful etymology in old results; the GIF is last even after Chinese is revealed', async () => {

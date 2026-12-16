@@ -2,6 +2,7 @@ import { Button, message } from 'antd';
 import { useId } from 'react';
 import { useSetState } from 'react-use';
 import type { LearningResult, LessonPreview } from './learning-result';
+import { displayWordParts } from './word-parts';
 import { MemoryGif } from './memory-gif';
 import { useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
@@ -22,11 +23,13 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   });
   const examples = vocabulary && result.examples.length > 0
     ? copyText('examples', result.examples.join('\n')) : null;
-  const { wordParts } = result;
-  const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : wordParts?.kind === 'mnemonic' ? 'Spelling aid: ' : '';
+  const wordParts = displayWordParts(result);
+  const aid = wordParts?.kind === 'mnemonic';
+  const label = aid ? 'Memory aid' : 'Etymology';
+  const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : '';
   const sense = wordParts?.sense ? ` → ${wordParts.sense}` : '';
-  const etymology = wordParts && copyText('etymology', [
-    qualifier + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
+  const breakdown = wordParts && copyText(label.toLowerCase(), [
+    (aid ? 'Memory aid: ' : qualifier) + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
   ].filter(Boolean).join('\n'));
   const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
@@ -49,16 +52,16 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
         {result.similar.length > 0 && row('Similar', result.similar.join(' · '))}
         {row('Simple', result.simple)}
         {row('Explanation', result.explanation)}
-        {result.kind === 'word' && (complete || wordParts) && <div aria-label="Etymology">
-          <span {...etymology}>
-            <span className="font-medium">Etymology: </span>
+        {result.kind === 'word' && wordParts && <div aria-label={label}>
+          <span {...breakdown}>
+            <span className="font-medium">{label + ': '}</span>
             {qualifier}
-            {wordParts ? wordParts.parts.map((part, index) => <span key={index}>
+            {wordParts.parts.map((part, index) => <span key={index}>
               {index > 0 && <> <span>+</span>&nbsp;</>}
               <strong>{part.chunk}</strong>&nbsp;({part.meaning})
-            </span>) : <span>No reliable split for this meaning.</span>}
+            </span>)}
             {sense}
-            {wordParts?.origin && <span> — {wordParts.origin}</span>}
+            {wordParts.origin && <span> — {wordParts.origin}</span>}
           </span>
         </div>}
         {examples && <section aria-label="Examples">

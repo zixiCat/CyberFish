@@ -186,6 +186,47 @@ test('structured parts require every chunk/gloss and complete spelling; legacy o
   assert.equal(readLearningResult('{"kind":"word","wordParts":'), null);
 });
 
+test('memory cues survive fragmented streaming, validation and saved reads without invented origins', () => {
+  const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
+  const { displayWordParts } = require('../shared/learning/word-parts.cjs');
+  const aid = (parts, sense) => ({ kind: 'mnemonic', parts: parts.map(([chunk, meaning]) => ({ chunk, meaning })), sense });
+  const nonce = aid([['N', 'number'], ['once', 'one time']], 'a value used only once');
+  const island = aid([['is', 'is'], ['land', 'dry ground']], 'land surrounded by water');
+  const went = aid([['went', 'yesterday I went home']], 'past of go');
+  assert.equal(learningInstructions, readFileSync(require.resolve('../apps/web-service/learning.txt'), 'utf8').trim());
+  assert.match(learningInstructions, /whole-word mnemonic/);
+  for (const [headword, simple, wordParts, expected] of [
+    ['nonce', 'A one-use value', null, nonce],
+    ['Nonce', 'A unique value', { ...nonce, kind: 'origin', origin: 'An acronym.' }, nonce],
+    ['nonce', 'For a particular occasion', null, { kind: 'mnemonic', parts: [{ chunk: 'nonce', meaning: 'just for this occasion' }] }],
+    ['island', 'Land surrounded by water', { ...island, origin: 'Invented history' }, island],
+    ['went', 'Past of go', went, went],
+    ['went', 'Past of go', { kind: 'mnemonic', parts: [], sense: 'Yesterday I went home before the sun went down' },
+      { kind: 'mnemonic', parts: [{ chunk: 'went', meaning: 'Yesterday I went home before the sun went down' }] }],
+    ['resign', 'To quit a job', { kind: 'morphology', parts: [{ chunk: 're-', meaning: 'again' }, { chunk: 'sign', meaning: 'write your name' }] }, null],
+    ['owl', 'A nocturnal bird', { kind: 'mnemonic', parts: [{ chunk: 'owl', meaning: 'No reliable split for this meaning.' }] }, null],
+  ]) {
+    const raw = JSON.stringify({ ...word(headword), simple, wordParts, scene: 'Picture the action.' });
+    const snapshots = [];
+    const project = createLessonPreview(headword, text => snapshots.push(readLessonPreview(text)));
+    for (let i = 1; i <= raw.length; i++) project(raw.slice(0, i));
+    const result = parseLearningResult(raw, headword);
+    for (const lesson of [snapshots.at(-1), result, readLearningResult(raw), readLearningResult(JSON.stringify(result))]) {
+      assert.deepEqual(lesson.wordParts, expected);
+    }
+    if (expected) {
+      const shown = snapshots.filter(item => item.wordParts);
+      assert.ok(shown.length && !shown[0].examples.length);
+      shown.forEach(item => assert.deepEqual(item.wordParts, expected));
+    } else {
+      assert.equal(displayWordParts(snapshots.at(-1)), null);
+      const cue = displayWordParts(result);
+      assert.deepEqual(cue, { kind: 'mnemonic', parts: [{ chunk: headword, meaning: result.scene }] });
+      assert.equal(result.wordParts, null);
+    }
+  }
+});
+
 test('higher planning complexity uses a separate GIF without invalidating the old animation', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'cyberfish-learning-complexity-'));
   const jobs = createLearningImageJobs(root, async () => gif());

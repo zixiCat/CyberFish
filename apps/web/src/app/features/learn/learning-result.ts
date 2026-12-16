@@ -18,7 +18,7 @@ function readRows(output: string, preview: boolean) {
   if (!result.headword.trim()) return null;
   if (!['ipa', 'correction'].every(key => result[key] === null || typeof result[key] === 'string')) return null;
   result.wordParts = result.kind === 'word' && (!preview || result.wordParts)
-    ? readWordParts(result.wordParts, result.headword) : null;
+    ? readWordParts(result.wordParts, result.headword, result.simple) : null;
   if (result.kind !== 'word' && result.kind !== 'phrase') result.examples = [];
   if (!['similar', 'examples'].every(key => Array.isArray(result[key]) &&
     result[key].every((value: unknown) => typeof value === 'string'))) return null;

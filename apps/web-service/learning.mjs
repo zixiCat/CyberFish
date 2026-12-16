@@ -1,4 +1,5 @@
 import { createLessonPreview } from '../../shared/learning/lesson-preview.cjs';
+import { readWordParts } from '../../shared/learning/word-parts.cjs';
 import { imageTicket } from './memory-image.mjs';
 import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
@@ -80,6 +81,7 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     check(output);
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
     const vocabulary = value.kind === 'word' || value.kind === 'phrase';
+    value.wordParts = value.kind === 'word' ? readWordParts(value.wordParts, value.headword, value.simple) : null;
     if (!vocabulary) value.examples = [];
     if (!Value.Check(schema, value) || (vocabulary && !value.examples.length)) throw new Error();
     const { chinese, ...english } = value;
