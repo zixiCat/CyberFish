@@ -9,6 +9,7 @@ test('a fresh launch renders Learning first and each workspace link targets its 
   const { outputFiles } = buildSync({
     entryPoints: [require.resolve('../apps/web/src/app/features/commands/command-console.tsx')],
     bundle: true, write: false, platform: 'node', packages: 'external', jsx: 'automatic',
+    define: { __CYBERFISH_VERSION__: JSON.stringify(require('../package.json').version) },
     loader: { '.css': 'empty' },
   });
   const bundle = { exports: {} };
