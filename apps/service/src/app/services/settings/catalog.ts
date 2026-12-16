@@ -23,7 +23,7 @@ export const settingsCatalog = [
     description: 'Saved on this PC. Running a Qwen script sends its test request to this provider and may incur charges.' },
   ...Object.entries(imageChoices).map(([key, values]) => ({
     key: key as keyof typeof imageChoices, label: ({
-      LEARN_IMAGE_ENABLED: 'Generate word GIFs', LEARN_IMAGE_MODEL: 'Image model', LEARN_IMAGE_SIZE: 'Frame size',
+      LEARN_IMAGE_ENABLED: 'Generate word and phrase GIFs', LEARN_IMAGE_MODEL: 'Image model', LEARN_IMAGE_SIZE: 'Frame size',
       LEARN_IMAGE_QUALITY: 'Rendering quality', LEARN_IMAGE_COMPLEXITY: 'Planning complexity',
       LEARN_IMAGE_FRAMES: 'Frames per loop', LEARN_IMAGE_FRAME_MS: 'Frame delay (ms)',
     } as Record<string, string>)[key], group: 'Learning images',

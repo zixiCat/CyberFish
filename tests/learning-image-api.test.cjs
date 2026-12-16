@@ -100,6 +100,15 @@ test('the app route checks local ownership/current entry and streams one cached 
     assert.deepEqual((await request({ url: final.url })).rawPayload, bytes);
     assert.equal((await request({ url: final.previewUrl })).statusCode, 200);
     await run(entry.id); assert.equal(calls, 1);
+    const phrase = { ...word(), kind: 'phrase', headword: 'get rid of', examples: ['Get rid of those old clothes.'] };
+    entry = { ...entry, id: 'phrase', inputText: phrase.headword, outputText: JSON.stringify(phrase) };
+    assert.match((await run(entry.id)).body, /"phase":"complete"/);
+    await run(entry.id);
+    assert.equal(calls, 2);
+    entry = { ...entry, id: 'sentence', inputText: 'I want to get rid of these old clothes.',
+      outputText: JSON.stringify({ ...phrase, kind: 'sentence' }) };
+    assert.equal((await run(entry.id)).statusCode, 400);
+    assert.equal(calls, 2);
     entry = { ...entry, status: 'loading' };
     assert.equal((await run(entry.id)).statusCode, 409);
     assert.equal((await request({ url: '/learn/images/invalid.gif' })).statusCode, 400);

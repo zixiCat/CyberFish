@@ -30,7 +30,7 @@ data and the separate GIF cache intact. Legacy
 requested. GIF prompts keep using the independent `scene` field.
 Click a field or focus it and press Enter or Space to copy its value. The IPA
 and audio control are independent. Etymology copies the guide label, glossed
-parts, combined meaning and any origin note. Only word results show Examples. Clicking the heading or any
+parts, combined meaning and any origin note. Words and phrases show Examples. Clicking the heading or any
 bullet copies the whole list, one example per line. Sentence and interpretation
 results ignore examples in saved data. Selecting text, dragging and long presses leave the
 clipboard alone.
@@ -41,9 +41,14 @@ route to `#learn`. Old REST translation endpoints remain compatible for existing
 clients; no second translation UI is mounted. The earlier palette/footer and
 visible input-heading/help cleanup remains intact.
 
+A phrase is a vocabulary expression such as “get rid of”, including phrasal verbs and idioms.
+It uses the full expression for pronunciation, examples and the animation. Only words have
+etymology. Submit an older lesson again for fresh classification. The app never requests
+a new paid lesson automatically to upgrade an old result.
+
 ## Memory GIFs
 
-The image request is independent of text and audio. It runs once a complete word
+The image request is independent of text and audio. It runs once a complete word or phrase
 result exists, using the existing Assistant API connection. Default settings:
 
 | Setting | Default | Editable choices |

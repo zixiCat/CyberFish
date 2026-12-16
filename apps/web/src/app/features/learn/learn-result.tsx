@@ -12,13 +12,14 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const [{ revealed }, setState] = useSetState({ revealed: false });
   const chineseId = useId();
   const [feedback, holder] = message.useMessage();
-  const spoken = result.kind === 'word' ? result.headword : result.suggestion;
+  const vocabulary = result.kind === 'word' || result.kind === 'phrase';
+  const spoken = vocabulary ? result.headword : result.suggestion;
   const audio = useSpeechPlayback(entryId, error => { void feedback.error(error); }, spoken);
   const copyText = useResultCopy(async text => {
     try { await navigator.clipboard.writeText(text); void feedback.success('Copied to clipboard'); }
     catch { void feedback.error('Could not copy to clipboard'); }
   });
-  const examples = result.kind === 'word' && result.examples.length > 0
+  const examples = vocabulary && result.examples.length > 0
     ? copyText('examples', result.examples.join('\n')) : null;
   const { wordParts } = result;
   const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : wordParts?.kind === 'mnemonic' ? 'Spelling aid: ' : '';
@@ -73,7 +74,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           {row('Meaning', result.chinese.meaning)}{row('Explanation', result.chinese.explanation)}
         </section>}</div>
       </div>
-      {result.kind === 'word' && <MemoryGif entryId={entryId} word={result.headword} />}
+      {vocabulary && <MemoryGif entryId={entryId} word={result.headword} />}
     </article>
   );
 }

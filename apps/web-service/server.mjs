@@ -1,3 +1,5 @@
+import { gifRoute, renderWordImage } from './memory-image.mjs';
+import { imageStore } from './image-store.mjs';
 import Fastify from 'fastify';
 import { Type } from '@sinclair/typebox';
 import { timingSafeEqual } from 'node:crypto';
@@ -73,7 +75,7 @@ export async function createWebService(env, transport = fetch) {
     active.add(req.subject);
     const body = new PassThrough();
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]);
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(req.url === '/learn/images/run' ? 120000 : 60000)]);
     const emit = (event, payload) => {
       if (!body.destroyed) body.write('event: ' + event + '\ndata: ' + JSON.stringify(payload) + '\n\n');
     };
@@ -85,7 +87,7 @@ export async function createWebService(env, transport = fetch) {
     });
     const heartbeat = setInterval(() => body.write(': working\n\n'), 15000);
     void (async () => {
-      try { await action(emit, request); }
+      try { await action(emit, request, signal); }
       catch { emit('failure', { message: 'Operation failed. Check your configuration and retry.' }); }
       finally {
         clearInterval(heartbeat);
@@ -133,7 +135,22 @@ export async function createWebService(env, transport = fetch) {
     if (!learning || !settings.learningKey) return deny(reply, 409, 'Open Settings to configure Learning.');
     const text = req.body.inputText.trim();
     if (!text) return deny(reply, 400, 'Enter text to learn.');
-    return stream(req, reply, (emit, request) => learn(text, settings, learning, request, emit, safe(settings)));
+    return stream(req, reply, (emit, request) => learn(text, settings, learning, request, emit, safe(settings), req.subject));
+  });
+  app.post('/learn/images/run', async (req, reply) => {
+    const settings = await store.read(req.subject);
+    if (!settings.learningKey) return deny(reply, 409, 'Open Settings to configure Learning.');
+    return stream(req, reply, async (emit, _, signal) => {
+      const result = await renderWordImage({ user: req.subject, key: settings.learningKey,
+        settings: settings.images, ticket: req.body, store: imageStore(directory, req.subject), transport, signal });
+      emit('image', result);
+    });
+  });
+  app.get('/learn/images/:file', async (req, reply) => {
+    const match = gifRoute.exec('/api' + req.url);
+    const bytes = match && await imageStore(directory, req.subject).get(match[1], !!match[2]);
+    if (!bytes) return deny(reply, 404, 'Image not found.');
+    return reply.type('image/gif').header('x-content-type-options', 'nosniff').send(bytes);
   });
   return app;
 }

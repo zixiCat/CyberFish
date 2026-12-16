@@ -32,7 +32,25 @@ test('word and sentence results have one English-first contract, real correction
   }
 });
 
-test('examples are required for words and ignored for other kinds in both new and saved results', () => {
+test('multiword vocabulary keeps its examples and scene across the service and saved result reader', () => {
+  for (const headword of ['get rid of', 'take care of', 'in the long run']) {
+    const source = { ...word(), kind: 'phrase', headword, examples: ['A practical use of ' + headword + '.'] };
+    assert.ok(learningInstructions.includes(headword));
+    const result = parseLearningResult(JSON.stringify(source), headword);
+    assert.equal(result.kind, 'phrase');
+    assert.equal(result.wordParts, null);
+    assert.equal(result.ipa, null);
+    assert.deepEqual(readLearningResult(JSON.stringify(result)), result);
+    assert.deepEqual(result.examples, source.examples);
+    assert.throws(() => parseLearningResult(JSON.stringify({ ...source, examples: [] }), headword), /incomplete/);
+  }
+  const full = 'I want to get rid of these old clothes.';
+  const result = parseLearningResult(JSON.stringify({ ...sentence(), suggestion: full }), full);
+  assert.equal(result.kind, 'sentence');
+  assert.deepEqual(result.examples, []);
+});
+
+test('examples are required for words and ignored for sentences and interpretations in both new and saved results', () => {
   for (const kind of ['sentence', 'interpretation']) {
     for (const examples of [undefined, [], ['Stale example.']]) {
       const raw = JSON.stringify({ ...sentence(), kind, examples });

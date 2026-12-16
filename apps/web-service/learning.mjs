@@ -1,3 +1,4 @@
+import { imageTicket } from './memory-image.mjs';
 import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -8,10 +9,12 @@ const instructions = readFileSync(new URL('./learning.txt', import.meta.url), 'u
 const field = Type.String({ minLength: 1, maxLength: 4000 });
 const optional = Type.Union([field, Type.Null()]);
 const schema = Type.Object({
-  kind: Type.Union(['word', 'sentence', 'interpretation'].map(x => Type.Literal(x))),
+  kind: Type.Union(['word', 'phrase', 'sentence', 'interpretation'].map(x => Type.Literal(x))),
   headword: field, ipa: optional, correction: optional, suggestion: field, casual: field,
-  similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, wordParts: optional,
-  mnemonic: field, examples: Type.Array(field, { minItems: 1, maxItems: 4 }), contrast: field, scene: field,
+  similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, wordParts: Type.Union([optional, Type.Object({
+    kind: field, parts: Type.Array(Type.Object({ chunk: field, meaning: field }), { maxItems: 6 }), sense: Type.Optional(field),
+  })]),
+  mnemonic: Type.Optional(field), examples: Type.Array(field, { maxItems: 4 }), contrast: Type.Optional(field), scene: field,
   chinese: Type.Object({ meaning: field, explanation: field }, { additionalProperties: false }),
 }, { additionalProperties: false });
 
@@ -36,7 +39,7 @@ async function* deltas(response) {
   throw new Error();
 }
 
-export async function learn(inputText, settings, endpoint, request, emit, check) {
+export async function learn(inputText, settings, endpoint, request, emit, check, user) {
   const entry = { id: randomUUID(), createdAt: new Date().toISOString(), inputText, outputText: '',
     status: 'loading', shortcut: '', promptFilePath: '', model: settings.model, errorMessage: '' };
   const update = () => emit('entry', { entry });
@@ -69,13 +72,16 @@ export async function learn(inputText, settings, endpoint, request, emit, check)
     }
     check(output);
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
-    if (!Value.Check(schema, value)) throw new Error();
+    const vocabulary = value.kind === 'word' || value.kind === 'phrase';
+    if (!vocabulary) value.examples = [];
+    if (!Value.Check(schema, value) || (vocabulary && !value.examples.length)) throw new Error();
     const { chinese, ...english } = value;
     if (/\p{Script=Han}/u.test(JSON.stringify(english))) throw new Error();
     if (value.correction?.trim().toLowerCase() === inputText.toLowerCase()) value.correction = null;
     if (value.kind !== 'word') value.ipa = value.wordParts = null;
     entry.outputText = JSON.stringify(value);
     check(entry.outputText);
+    entry.image = await imageTicket(user, settings.learningKey, value);
     entry.status = 'complete';
   } catch {
     entry.outputText = '';

@@ -1,3 +1,4 @@
+import { imageChoices, imageSettings } from './image-settings.mjs';
 import { createHash, createCipheriv, createDecipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,12 +8,14 @@ const keyField = Type.Optional(Type.String({ maxLength: 4096, pattern: '^[!-~]*$
 export const settingsSchema = Type.Object({
   revision: Type.String({ minLength: 1, maxLength: 64 }),
   model: Type.String({ pattern: '^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$' }),
+  images: Type.Optional(Type.Object(Object.fromEntries(Object.entries(imageChoices).map(([name, values]) =>
+    [name, Type.Optional(Type.Union(values.map(v => Type.Literal(v))))])), { additionalProperties: false })),
   learningKey: keyField, commandKey: keyField,
   clearLearning: Type.Optional(Type.Boolean()), clearCommand: Type.Optional(Type.Boolean()),
 }, { additionalProperties: false });
 
-export const describe = ({ revision, model, learningKey, commandKey, legacyLearning }) => ({
-  revision, model, legacyLearning: !!legacyLearning, learningConfigured: !!learningKey, commandConfigured: !!commandKey,
+export const describe = ({ revision, model, images, learningKey, commandKey, legacyLearning }) => ({
+  revision, model, images: imageSettings(images), legacyLearning: !!legacyLearning, learningConfigured: !!learningKey, commandConfigured: !!commandKey,
 });
 
 export async function settingsStore(directory, key, defaultModel, learning, commands) {
@@ -45,7 +48,7 @@ export async function settingsStore(directory, key, defaultModel, learning, comm
     const old = await read(id);
     if (old.revision !== changes.revision) return null;
     const next = {
-      revision: randomUUID(), model: changes.model, learningId, commandId,
+      revision: randomUUID(), model: changes.model, images: imageSettings(changes.images ?? old.images), learningId, commandId,
       learningKey: changes.clearLearning ? '' : changes.learningKey || old.learningKey,
       commandKey: changes.clearCommand ? '' : changes.commandKey || old.commandKey,
     };

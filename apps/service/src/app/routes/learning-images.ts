@@ -47,7 +47,7 @@ export default async function (fastify: FastifyInstance) {
     let result;
     try { result = parseLearningResult(entry.outputText, entry.inputText); }
     catch { return reply.badRequest('Run Learn again to create a structured learning result.'); }
-    if (result.kind !== 'word') return reply.badRequest('Memory GIFs are generated for word results.');
+    if (result.kind !== 'word' && result.kind !== 'phrase') return reply.badRequest('Memory GIFs are generated for words and phrases.');
     let job;
     try { job = jobs.start(options, result, config.baseUrl, request.body.retry); }
     catch (error) { return reply.tooManyRequests((error as Error).message); }
