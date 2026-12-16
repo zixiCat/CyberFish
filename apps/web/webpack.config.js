@@ -1,5 +1,6 @@
 const { NxAppWebpackPlugin } = require('@nx/webpack/app-plugin');
 const { NxReactWebpackPlugin } = require('@nx/react/webpack-plugin');
+const { DefinePlugin } = require('webpack');
 const { codeInspectorPlugin } = require('code-inspector-plugin');
 const { createWebTypecheckPlugins } = require('./refresh-typecheck-roots.cjs');
 
@@ -65,6 +66,9 @@ module.exports = {
     },
   },
   plugins: [
+    new DefinePlugin({
+      __CYBERFISH_VERSION__: JSON.stringify(require('../../package.json').version),
+    }),
     new NxAppWebpackPlugin({
       tsConfig: './tsconfig.app.json',
       compiler: 'babel',

@@ -8,6 +8,7 @@
         "inputs": [
           "production",
           "^production",
+          { "json": "{workspaceRoot}/package.json", "fields": ["version"] },
           "{workspaceRoot}/brand/*.png",
           "{workspaceRoot}/brand/*.ico"
         ]

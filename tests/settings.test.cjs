@@ -38,6 +38,11 @@ const fixture = async (t, source = 'OPENAI_API_KEY=sentinel-private-key\nSELECTI
   return { app, directory, filePath, get, save, read: async () => parseEnv(await fs.readFile(filePath, 'utf8')) };
 };
 
+test('Settings shows the build version before configuration loads', () => {
+  const { renderSettings } = require('./fixtures/settings-dialog.cjs');
+  assert.match(renderSettings(undefined, '9.8.7-beta.1'), /CyberFish v9\.8\.7-beta\.1/);
+});
+
 test('settings never return API keys or unlisted environment entries', async t => {
   const f = await fixture(t, 'OPENAI_API_KEY=sentinel-private-key\nPRIVATE_TOKEN=other-private-value\nSELECTION_ASSISTANT_MODEL=custom-model\n');
   const response = await f.get();

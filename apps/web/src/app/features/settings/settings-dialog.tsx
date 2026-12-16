@@ -8,6 +8,8 @@ import { useSettingsStore } from './settings-store';
 import { useSettingsConfiguration } from './use-settings-configuration';
 import { PetSyncPanel } from '../pet/pet-sync-panel';
 
+declare const __CYBERFISH_VERSION__: string;
+
 const settingsSections = [
   { id: 'openai', title: 'OpenAI', keys: ['OPENAI_API_KEY', 'SELECTION_ASSISTANT_MODEL'] },
   { id: 'speech', title: 'Speech', keys: ['SELECTION_SPEAKER_MODEL', 'SELECTION_SPEAKER_VOICE'] },
@@ -63,7 +65,15 @@ export const SettingsDialog = () => {
   const dismiss = () => { if (!settings.saving && !restarting) close(); };
 
   return (
-    <AnimatedModal title="Settings" open={isOpen} onCancel={dismiss} closable={false}
+    <AnimatedModal open={isOpen} onCancel={dismiss} closable={false}
+      title={
+        <span className="flex flex-wrap items-baseline justify-between gap-x-5">
+          Settings
+          <span className="select-text text-sm font-normal" style={{ color: token.colorTextSecondary }}>
+            CyberFish v{__CYBERFISH_VERSION__}
+          </span>
+        </span>
+      }
       afterOpenChange={(visible) => setRestart({ entered: visible })}
       afterClose={settings.reset}
       width="min(880px, calc(100vw - 40px))"
