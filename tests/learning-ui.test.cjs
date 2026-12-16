@@ -172,7 +172,7 @@ test('legacy prose and absent parts never become guessed chunks or a memory-asso
     assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, 'monopoly');
   }
   const memoryAid = { ...word(), headword: 'unhappy', wordParts: { kind: 'mnemonic', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'content' }] } };
-  assert.ok(copyTarget(resultFixture(memoryAid).render(), 'memory aid'));
+  assert.ok(copyTarget(resultFixture(memoryAid).render(), 'mnemonic'));
 });
 
 test('compact etymology follows explanation directly and removed sections stay absent for new and saved results', async () => {
@@ -220,19 +220,19 @@ test('hypothetical renders one labeled inline guide and copies the meaning with 
   assert.doesNotMatch(JSON.stringify(tree), /How to remember|Memory association|Contrast|No established origin/i);
   const opaque = resultFixture({ ...word('qux'), wordParts: null }).render();
   assert.equal(copyTarget(opaque, 'etymology'), undefined);
-  assert.match(plain(opaque), /Memory aid: qux.*Braces slide/);
+  assert.match(plain(opaque), /Mnemonic: qux.*Braces slide/);
   assert.doesNotMatch(plain(opaque), /No reliable split/);
 });
 
-test('nonce shows one compact, copyable memory aid even in lessons saved without parts', async () => {
+test('nonce shows one compact, copyable mnemonic even in lessons saved without parts', async () => {
   const fixture = resultFixture({ ...word('nonce'), wordParts: null, simple: 'A unique value.' });
   const tree = fixture.render();
-  const row = copyTarget(tree, 'memory aid');
-  assert.equal(row.props.children[0].props.children, 'Memory aid: ');
+  const row = copyTarget(tree, 'mnemonic');
+  assert.equal(row.props.children[0].props.children, 'Mnemonic: ');
   assert.equal(copyTarget(tree, 'etymology'), undefined);
   assert.deepEqual(nodes(row).filter(n => n.type === 'strong').map(n => n.props.children), ['N', 'once']);
   await row.props.onClick(click);
-  assert.equal(fixture.copied(), 'Memory aid: N (number) + once (one time) → a value used only once');
+  assert.equal(fixture.copied(), 'Mnemonic: N (number) + once (one time) → a value used only once');
   assert.equal(nodes(tree).filter(n => n.type === 'MemoryGif').length, 1);
 });
 

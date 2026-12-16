@@ -4,7 +4,7 @@ Learning replaces the separate Assistant and Translation surfaces with one input
 one result. Words get IPA, copy/audio controls and memory clues. Sentences get
 correction and alternative wording in the same layout. Correct words do not need
 corrections; the English dictionaries additionally protect recognized words from
-unnecessary correction suggestions. Etymology or Memory aid follows Explanation and shares a
+unnecessary correction suggestions. Etymology or Mnemonic follows Explanation and shares a
 line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
 Chinese is activated and resets for each result. During generation, English rows and examples fill in from
 the shared SSE feed. Only the completed, validated lesson can enable speech,
@@ -30,7 +30,7 @@ boundary hyphens, whitespace and gloss fields before checking the spelling.
 A supplied base can lose a final e or change y to i only if the resulting
 parts spell the entire word. Reviewed words and selected families can fill
 missing parts on older snapshots. A suffix alone is insufficient evidence.
-For opaque words the same row changes to **Memory aid**. A structured
+For opaque words the same row changes to **Mnemonic**. A structured
 `mnemonic` may use spelling associations or a single whole-word image
 (up to 14 words and 100 characters). For example, **N** (number) +
 **once** (one time) → a value used only once illustrates the

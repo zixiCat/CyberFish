@@ -25,11 +25,11 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
     ? copyText('examples', result.examples.join('\n')) : null;
   const wordParts = displayWordParts(result);
   const aid = wordParts?.kind === 'mnemonic';
-  const label = aid ? 'Memory aid' : 'Etymology';
+  const label = aid ? 'Mnemonic' : 'Etymology';
   const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : '';
   const sense = wordParts?.sense ? ` → ${wordParts.sense}` : '';
   const breakdown = wordParts && copyText(label.toLowerCase(), [
-    (aid ? 'Memory aid: ' : qualifier) + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
+    (aid ? 'Mnemonic: ' : qualifier) + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
   ].filter(Boolean).join('\n'));
   const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
