@@ -6,7 +6,7 @@ interface RunnerDependencies {
   config: SelectionAssistantConfig;
   controller: SelectionAssistantController;
   readSelectedText: () => Promise<string>;
-  generate: (inputText: string, onDelta: (text: string) => void) => Promise<string>;
+  generate: (inputText: string, onDelta: (text: string) => void, signal: AbortSignal) => Promise<string>;
   appendOutput: (text: string) => Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -20,6 +20,8 @@ export const createSelectionAssistantRunner = ({
   return (inputText?: string) => {
     if (isRunning) return null;
     isRunning = true;
+    const abortController = new AbortController();
+    const { signal } = abortController;
 
     let entry: SelectionAssistantEntry = {
       id: randomUUID(),
@@ -43,9 +45,11 @@ export const createSelectionAssistantRunner = ({
         if (!entry.inputText) {
           throw new Error(inputText === undefined ? 'No selected text was captured.' : 'Enter some text to start the assistant.');
         }
+        signal.throwIfAborted();
         const outputText = await generate(entry.inputText, (text) => {
-          publish({ outputText: text, status: 'streaming' });
-        });
+          if (!signal.aborted) publish({ outputText: text, status: 'streaming' });
+        }, signal);
+        signal.throwIfAborted();
         publish({ outputText, status: 'complete' });
         try {
           await appendOutput(outputText);
@@ -53,16 +57,18 @@ export const createSelectionAssistantRunner = ({
           onError(error);
         }
       } catch (error) {
-        onError(error);
+        const safeError = error instanceof Error && !(config.apiKey && error.message.includes(config.apiKey))
+          ? error : new Error('The selection assistant could not generate a response.');
+        if (!signal.aborted) onError(safeError);
         publish({
-          status: 'error',
-          errorMessage: error instanceof Error ? error.message : 'The selection assistant could not generate a response.',
+          status: 'error', outputText: '',
+          errorMessage: signal.aborted ? 'Learning cancelled.' : safeError.message,
         });
       } finally {
         isRunning = false;
       }
     });
 
-    return { entry, completion };
+    return { entry, completion, cancel: () => abortController.abort() };
   };
 };

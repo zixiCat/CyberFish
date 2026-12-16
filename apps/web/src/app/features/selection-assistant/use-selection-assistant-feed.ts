@@ -41,7 +41,7 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
   onEntryRef.current = onEntry;
 
   useEffect(() => {
-    const source = new SSE(`${apiBaseUrl}/selection-assistant/stream`, { autoReconnect: true });
+    const source = new SSE(`${apiBaseUrl}/selection-assistant/stream`, { autoReconnect: true, start: false });
     sourceRef.current = source;
     let activity: { entryId: string; id: number } | null = null;
     const finishedEntries = new Set<string>();
@@ -99,6 +99,7 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     source.addEventListener('entry', (event: SSEvent) => {
       if (sourceRef.current !== source) return;
       const { entry } = parseSseData<{ entry: SelectionAssistantEntry }>(event);
+      if (finishedEntries.has(entry.id)) return;
       syncActivity(entry);
 
       setState({
@@ -106,7 +107,7 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
         entry,
         isConnected: true,
       });
-      onEntryRef.current();
+      if (entry.status === 'loading') onEntryRef.current();
     });
 
     source.addEventListener('error', (event: SSEvent) => {
@@ -136,9 +137,10 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
   const submitText = (text: string) => {
     const inputText = text.trim();
     if (!inputText || submissionRef.current || state.entry?.status === 'loading' || state.entry?.status === 'streaming') return false;
+    setState({ entry: null });
     setSubmission({ isSubmitting: true, submissionError: '' });
     const source = new SSE(`${apiBaseUrl}/selection-assistant/run`, {
-      method: 'POST',
+      method: 'POST', start: false,
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
       payload: JSON.stringify({ inputText }),
     });

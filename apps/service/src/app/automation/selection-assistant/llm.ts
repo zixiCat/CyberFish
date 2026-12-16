@@ -8,20 +8,27 @@ export const generateSelectionAssistantResponse = async (
     systemPrompt: string;
     userPrompt: string;
   },
-  onDelta: (outputText: string) => void
+  onDelta: (outputText: string) => void,
+  signal?: AbortSignal,
 ): Promise<string> => {
   const client = new OpenAI({
     apiKey: config.apiKey,
     baseURL: config.baseUrl,
+    maxRetries: 0,
   });
-  const stream = await withMinimumReasoning(config, (reasoning) => client.responses.create({
+  const terra = config.model === 'gpt-6.1-terra';
+  // Standard mode and no summary are the Responses defaults. Never retry
+  // Terra with a different effort, even if a custom endpoint rejects none.
+  const create = (reasoning: OpenAI.Reasoning | undefined) => client.responses.create({
     model: config.model,
     reasoning,
+    ...(terra && { text: { format: { type: 'text' as const }, verbosity: 'low' as const } }),
     stream: true,
     store: false,
     instructions: prompts.systemPrompt,
     input: prompts.userPrompt,
-  }));
+  }, { signal });
+  const stream = terra ? await create({ effort: 'none' }) : await withMinimumReasoning(config, create);
 
   let outputText = '';
   let completed = false;
@@ -37,7 +44,11 @@ export const generateSelectionAssistantResponse = async (
       throw new Error('The selection assistant provider returned an incomplete response. Try again.');
     }
     if (event.type === 'response.completed') {
+      const parts = (event.response.output ?? []).flatMap(item => item.type === 'message' ? item.content : []);
+      if (parts.some(part => part.type === 'refusal')) throw new Error('The provider declined this input.');
+      outputText = parts.map(part => part.type === 'output_text' ? part.text : '').join('') || outputText;
       completed = true;
+      break;
     }
     if (event.type === 'response.output_text.delta' && event.delta) {
       outputText += event.delta;

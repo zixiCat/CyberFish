@@ -24,6 +24,7 @@ let config;
 const requests = [];
 let providerMode = 'success';
 let learningReply;
+let releaseProvider;
 
 test('assistant and translation share OpenAI defaults while retaining explicit feature overrides', () => {
   const defaults = readSelectionAssistantConfig({});
@@ -54,6 +55,7 @@ test('the production build includes the default assistant prompt at its runtime 
   assert.equal(prompt.output, path.join(output, 'apps/service/src/assets/selection-assistant.prompt.md'));
   const helper = files.find(file => path.basename(file.input) === 'word-parts.cjs');
   assert.equal(helper?.output, path.join(output, 'shared/learning/word-parts.cjs'));
+  assert(files.some(file => file.output === path.join(output, 'shared/learning/lesson-preview.cjs')));
   const { userPrompt } = buildSelectionAssistantPrompts(prompt.input, 'hypothetical');
   assert.match(userPrompt, /hypothetical/);
   assert.match(userPrompt, /JSON/);
@@ -78,7 +80,14 @@ before(async () => {
     const result = { id: 'resp_fixture', object: 'response', status: 'in_progress', output: [], error: null };
     emit('response.created', { response: result });
     emit('response.reasoning_summary_text.delta', { delta: 'Ignored reasoning text' });
-    if (providerMode !== 'empty') {
+    if (providerMode === 'paused') {
+      const text = JSON.stringify(require('./fixtures/learning.cjs').word());
+      const split = text.indexOf('practical') + 4;
+      const wait = new Promise(resolve => { releaseProvider = resolve; });
+      emit('response.output_text.delta', { delta: text.slice(0, split) });
+      await wait;
+      emit('response.output_text.delta', { delta: text.slice(split) });
+    } else if (providerMode !== 'empty') {
       for (const delta of providerMode === 'learning' ? [JSON.stringify(learningReply)] : ['Hello', ' from the assistant.']) {
         emit('response.output_text.delta', { delta, item_id: 'msg_fixture', output_index: 0, content_index: 0 });
       }
@@ -345,4 +354,73 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     else delete require.cache[shortcutsPath];
   }
   assert.equal(stopped, true);
+});
+
+test('Terra sends one request and Fastify delivers a usable row while the provider is paused', { timeout: 10000 }, async () => {
+  const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
+  const app = require('fastify')();
+  const before = requests.length;
+  providerMode = 'paused';
+  const assistant = fixture({
+    generate: (text, publish, signal) => generateSelectionAssistantResponse(
+      { ...config, model: 'gpt-6.1-terra' }, buildSelectionAssistantPrompts(config.promptFilePath, text),
+      createLessonPreview(text, publish), signal),
+  });
+  app.decorate('selectionAssistant', assistant);
+  await app.register(routes);
+  const url = await app.listen({ port: 0, host: '127.0.0.1' });
+  try {
+    const response = await fetch(url + '/selection-assistant/run', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ inputText: 'reinforce' }), signal: AbortSignal.timeout(5000),
+    });
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let data = '';
+    while (!data.includes('"status":"streaming"')) {
+      const chunk = await reader.read();
+      assert(!chunk.done);
+      data += chunk.value;
+    }
+    assert.match(data, /Use reinforce in a prac/);
+    assert.doesNotMatch(data, /chinese|scene|complete|Ignored reasoning/);
+    assert.deepEqual(assistant.logs, []);
+    releaseProvider();
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      data += chunk.value;
+    }
+    assert.match(data, /"status":"complete"/);
+    assert.equal(assistant.logs.length, 1);
+    assert.equal(requests.length, before + 1);
+    const request = requests.at(-1);
+    assert.equal(request.model, 'gpt-6.1-terra');
+    assert.deepEqual(request.reasoning, { effort: 'none' });
+    assert.deepEqual(request.text, { format: { type: 'text' }, verbosity: 'low' });
+    assert(request.stream && !request.store);
+  } finally {
+    releaseProvider?.();
+    providerMode = 'success';
+    await app.close();
+  }
+});
+
+test('aborting a manual request discards partial output and releases the busy lock', async () => {
+  const assistant = fixture({ generate: async (_, publish, signal) => {
+    publish('partial');
+    await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }));
+    publish('late');
+    return 'stale';
+  } });
+  const task = assistant.run('first');
+  await Promise.resolve();
+  task.cancel();
+  await task.completion;
+  assert.deepEqual(assistant.logs, []);
+  assert.equal(assistant.getSnapshot().entry.status, 'error');
+  assert.equal(assistant.getSnapshot().entry.outputText, '');
+  assert(!assistant.entries.some(x => x.outputText === 'late'));
+  const next = assistant.run('second');
+  next.cancel();
+  await next.completion;
 });

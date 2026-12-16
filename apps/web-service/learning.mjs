@@ -1,3 +1,4 @@
+import { createLessonPreview } from '../../shared/learning/lesson-preview.cjs';
 import { imageTicket } from './memory-image.mjs';
 import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
@@ -45,14 +46,16 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
   const update = () => emit('entry', { entry });
   update();
   try {
+    const terra = settings.model === 'gpt-6.1-terra';
     let response;
     let effort = 'none';
     for (;;) {
       response = await request(endpoint, 'responses', settings.learningKey, {
+        ...(terra && { text: { format: { type: 'text' }, verbosity: 'low' } }),
         model: settings.model, instructions, input: inputText, stream: true, store: false, ...(effort && { reasoning: { effort } }),
       });
       if (response.ok) break;
-      if (response.status !== 400) throw new Error();
+      if (terra || response.status !== 400) throw new Error();
       const reader = response.body.getReader();
       const error = await reader.read();
       await reader.cancel();
@@ -65,10 +68,14 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     }
     let output = '';
     entry.status = 'streaming';
-    update();
+    const preview = createLessonPreview(inputText, snapshot => {
+      check(snapshot);
+      entry.outputText = snapshot;
+      update();
+    }, [settings.learningKey, settings.commandKey]);
     for await (const delta of deltas(response)) {
       output += delta;
-      if (output.length > 100000) throw new Error();
+      preview(output);
     }
     check(output);
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));

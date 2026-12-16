@@ -12,7 +12,7 @@ const { parseLearningResult, learningInstructions } = require('../apps/service/s
 const { readLearningImageOptions } = require('../apps/service/src/app/services/learning/image-options.ts');
 const { inspectLearningGif } = require('../apps/service/src/app/services/learning/gif.ts');
 const { createLearningImageJobs } = require('../apps/service/src/app/services/learning/image-jobs.ts');
-const { readLearningResult } = require('../apps/web/src/app/features/learn/learning-result.ts');
+const { readLearningResult, readLessonPreview } = require('../apps/web/src/app/features/learn/learning-result.ts');
 
 test('word and sentence results have one English-first contract, real corrections, and isolated Chinese', () => {
   for (const input of ['reinforce', 'monopoly']) {
@@ -358,4 +358,22 @@ test('failed GIFs never retry in the background and an explicit retry can recove
     await differentMeaning.completion;
     assert.notEqual(differentMeaning.state.key, retry.state.key);
   } finally { await jobs.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+test('only complete lessons qualify for media, and only projected English rows qualify for preview', () => {
+  const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
+  const result = word();
+  const output = JSON.stringify(result);
+  const snapshots = [];
+  const preview = createLessonPreview(result.headword, text => snapshots.push(text));
+  preview(output.slice(0, output.indexOf('practical') + 4));
+  preview(output);
+  assert.equal(snapshots.length, 2);
+  assert.equal(readLessonPreview(snapshots[0]).suggestion, 'Use reinforce in a prac');
+  assert.equal(readLessonPreview(snapshots[0]).wordParts, null);
+  assert.equal(readLessonPreview(snapshots[1]).wordParts.parts.length, 2);
+  for (const snapshot of snapshots) assert.equal(readLearningResult(snapshot), null);
+  for (const invalid of [output, output.slice(0, -1), '{"headword":"only"}']) {
+    assert.equal(readLessonPreview(invalid), null);
+  }
 });

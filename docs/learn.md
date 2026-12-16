@@ -6,8 +6,15 @@ correction and alternative wording in the same layout. Correct words do not need
 corrections; the English dictionaries additionally protect recognized words from
 unnecessary correction suggestions. Etymology follows Explanation and shares a
 line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
-Chinese is activated and resets for each result. Streaming/loading/error states
-never render partial provider output.
+Chinese is activated and resets for each result. During generation, English rows and examples fill in from
+the shared SSE feed. Only the completed, validated lesson can enable speech,
+reveal, logging and GIF generation. Dropping a manual submission cancels its
+upstream request. Reconnecting to the shared feed restores the latest snapshot.
+
+Learning defaults to `gpt-6.1-terra` with Responses streaming, text format, low
+verbosity and reasoning effort `none`. It uses standard mode by default and
+omits the optional reasoning summary. Rejected Terra settings fail without
+a retry. Other configured models keep their existing low-effort negotiation.
 
 Etymology uses structured `{kind, parts: [{chunk, meaning}], sense?, origin?}` data.
 Each gloss has at most eight words and 60 characters. The optional arrow

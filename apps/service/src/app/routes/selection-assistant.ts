@@ -23,7 +23,10 @@ export default async function (fastify: FastifyInstance) {
         writeSseEvent(reply, 'entry', { entry });
       }
     });
-    reply.raw.on('close', unsubscribe);
+    reply.raw.once('close', () => {
+      unsubscribe();
+      if (!reply.raw.writableEnded) task.cancel();
+    });
     try {
       await task.completion;
       if (!reply.raw.destroyed) writeSseEvent(reply, 'done', {});

@@ -66,6 +66,10 @@ test('authenticated allowlist and Learning use only configured routes with isola
     assert.match(response.body, /event: exit/);
   }
   const chat = await post('/selection-assistant/run', { inputText: 'fixture' });
+  const progress = chat.body.split('\n').filter(line => line.startsWith('data: ')).map(line =>
+    JSON.parse(line.slice(6)).entry).find(entry => entry?.status === 'streaming');
+  assert.equal(JSON.parse(progress.outputText).suggestion, field);
+  assert(!progress.image && !progress.outputText.includes('chinese'));
   assert.match(chat.body, /"status":"complete"/);
   assert.deepEqual(requests.map(r => r.route), ['/chat/completions','/chat/completions','/embeddings','/rerank','/v1/responses','/v1/responses']);
   assert(requests.every(r => r.keyOK && r.redirect === 'error'));

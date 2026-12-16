@@ -1,20 +1,21 @@
 import { Button, message } from 'antd';
 import { useId } from 'react';
 import { useSetState } from 'react-use';
-import type { LearningResult } from './learning-result';
+import type { LearningResult, LessonPreview } from './learning-result';
 import { MemoryGif } from './memory-gif';
 import { useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
 import { SpeechPlaybackButton } from '../speech/speech-playback-button';
 
-interface LearnResultProps { result: LearningResult; entryId: string; input: string }
+interface LearnResultProps { result: LearningResult | LessonPreview; entryId: string; input: string }
 export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const [{ revealed }, setState] = useSetState({ revealed: false });
   const chineseId = useId();
   const [feedback, holder] = message.useMessage();
+  const complete = 'chinese' in result;
   const vocabulary = result.kind === 'word' || result.kind === 'phrase';
   const spoken = vocabulary ? result.headword : result.suggestion;
-  const audio = useSpeechPlayback(entryId, error => { void feedback.error(error); }, spoken);
+  const audio = useSpeechPlayback(entryId, error => { void feedback.error(error); }, complete ? spoken : undefined);
   const copyText = useResultCopy(async text => {
     try { await navigator.clipboard.writeText(text); void feedback.success('Copied to clipboard'); }
     catch { void feedback.error('Could not copy to clipboard'); }
@@ -27,7 +28,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const etymology = wordParts && copyText('etymology', [
     qualifier + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
   ].filter(Boolean).join('\n'));
-  const row = (label: string, text: string) => <div key={label}>
+  const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
       <span className="font-medium">{label}: </span><span className="whitespace-pre-wrap">{text}</span>
     </span>
@@ -38,17 +39,17 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
         <div className="flex flex-wrap items-center gap-2.5">
-          <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />
+          {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
           {result.ipa && <span {...copyText('IPA', result.ipa)}>{result.ipa}</span>}
         </div>
         {!/\p{Script=Han}/u.test(input) && row('Original', input)}
-        {row('Corrected', result.correction || 'No correction needed.')}
+        {row('Corrected', result.correction ?? 'No correction needed.')}
         {row('Suggestion', result.suggestion)}
         {row('Casual', result.casual)}
         {result.similar.length > 0 && row('Similar', result.similar.join(' · '))}
         {row('Simple', result.simple)}
         {row('Explanation', result.explanation)}
-        {result.kind === 'word' && <div aria-label="Etymology">
+        {result.kind === 'word' && (complete || wordParts) && <div aria-label="Etymology">
           <span {...etymology}>
             <span className="font-medium">Etymology: </span>
             {qualifier}
@@ -67,14 +68,14 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           </ul>
         </section>}
       </div>
-      <div className="flex flex-col items-start gap-2.5">
+      {complete && <div className="flex flex-col items-start gap-2.5">
         <Button aria-expanded={revealed} aria-controls={chineseId} onClick={() => setState({ revealed: !revealed })}>
           {revealed ? 'Hide Chinese' : 'Reveal Chinese'}</Button>
         <div id={chineseId} hidden={!revealed} className="w-full">{revealed && <section lang="zh-Hans" className="flex w-full flex-col gap-2.5 rounded-lg bg-(--app-code-bg) p-5" aria-label="Chinese meaning and explanation">
           {row('Meaning', result.chinese.meaning)}{row('Explanation', result.chinese.explanation)}
         </section>}</div>
-      </div>
-      {vocabulary && <MemoryGif entryId={entryId} word={result.headword} />}
+      </div>}
+      {complete && vocabulary && <MemoryGif entryId={entryId} word={result.headword} />}
     </article>
   );
 }

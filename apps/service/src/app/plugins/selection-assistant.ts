@@ -1,4 +1,7 @@
 import { FastifyInstance } from 'fastify';
+// This standalone CJS asset is copied by the service build and shared with the web service.
+// eslint-disable-next-line @nx/enforce-module-boundaries
+import { createLessonPreview } from '../../../../../shared/learning/lesson-preview.cjs';
 import fp from 'fastify-plugin';
 import type { UiohookKeyboardEvent } from 'uiohook-napi';
 import {
@@ -26,14 +29,16 @@ export default fp(async function selectionAssistantPlugin(fastify: FastifyInstan
     config,
     controller,
     readSelectedText: getGlobalSelectedText,
-    generate: async (inputText, onDelta) => {
+    generate: async (inputText, onDelta, signal) => {
       const prompts = buildSelectionAssistantPrompts(config.promptFilePath, inputText);
       const output = await generateSelectionAssistantResponse(config, {
         ...prompts, systemPrompt: `${prompts.systemPrompt}\n\n${learningInstructions}`,
-      }, onDelta);
+      }, createLessonPreview(inputText, onDelta, [config.apiKey]), signal);
       const result = parseLearningResult(output, inputText);
       if (result.kind === 'word' && result.correction && await isKnownEnglishWord(inputText)) result.correction = null;
-      return JSON.stringify(result);
+      const lesson = JSON.stringify(result);
+      if (config.apiKey && lesson.includes(config.apiKey)) throw new Error('Invalid Learning output.');
+      return lesson;
     },
     appendOutput: (outputText) => appendSelectionAssistantOutput(config.logFilePaths, outputText),
     onError: (err) => fastify.log.error({ err }, 'Selection assistant task failed.'),
