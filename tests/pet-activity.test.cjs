@@ -156,7 +156,7 @@ const hookFixture = (filename) => {
   };
   class SSE {
     static CLOSED = 2;
-    constructor(url) { this.url = url; this.listeners = new Map(); this.readyState = 0; sources.push(this); }
+    constructor(url, options) { this.options = options; this.url = url; this.listeners = new Map(); this.readyState = 0; sources.push(this); }
     addEventListener(type, listener) {
       if (!this.listeners.has(type)) this.listeners.set(type, []);
       this.listeners.get(type).push(listener);
@@ -189,7 +189,7 @@ const hookFixture = (filename) => {
     loader: filename.endsWith('.tsx') ? 'tsx' : 'ts', format: 'cjs', target: 'node22', jsx: 'automatic',
   }).code;
   vm.runInNewContext(compiled, {
-    module, exports: module.exports, AbortController,
+    module, exports: module.exports, AbortController, crypto: require("node:crypto"),
     window: browserWindow,
     require: name => {
       if (name === './speech-stream') {
@@ -512,4 +512,29 @@ test('translation errors react sad while draft edits and unmount cancel without 
   await tick();
   assert.equal(f.state().activities.translation, undefined);
   assert.equal(f.state().reaction, null);
+});
+
+test('Stop closes only the active submission, clears thinking and ignores stale feed events', () => {
+  const f = hookFixture('selection-assistant/use-selection-assistant-feed.ts');
+  const panel = f.hooks.useSelectionAssistantFeed(() => undefined);
+  const feed = f.sources[0];
+  assert(panel.submitText('wrong'));
+  const first = f.sources[1];
+  const { id } = JSON.parse(first.options.payload);
+  assert.ok(id);
+  feed.emit('entry', { entry: { id, status: 'streaming' } });
+  assert.ok(f.state().activities.assistant);
+  panel.stop();
+  assert.equal(first.readyState, 2);
+  assert.equal(feed.readyState, 1);
+  assert.equal(f.state().activities.assistant, undefined);
+  assert(panel.submitText('right'));
+  first.emit('error', { message: 'late' });
+  feed.emit('entry', { entry: { id, status: 'complete' } });
+  assert.equal(f.state().reaction, null);
+  assert.equal(f.sources[2].readyState, 1);
+  panel.stop();
+  feed.emit('entry', { entry: { id: JSON.parse(f.sources[2].options.payload).id, status: 'loading' } });
+  assert.equal(f.state().activities.assistant, undefined);
+  f.cleanup();
 });

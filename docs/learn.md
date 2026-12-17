@@ -9,7 +9,8 @@ line with its bold chunks and short glosses. Chinese meaning/explanation is conc
 Chinese is activated and resets for each result. During generation, English rows and examples fill in from
 the shared SSE feed. Only the completed, validated lesson can enable speech,
 reveal, logging and GIF generation. Dropping a manual submission cancels its
-upstream request. Reconnecting to the shared feed restores the latest snapshot.
+upstream request. While Learning is busy, use Stop or press Escape to cancel,
+keep the input and start another search. Reconnecting to the shared feed restores the latest snapshot.
 
 The lesson's `partsOfSpeech` array describes the uses taught in the explanation and
 examples. It can include up to three labels, such as `vt.` for “Open the door” and

@@ -127,6 +127,12 @@ export const KeyboardShortcuts = () => {
         } else setState({ prefix: next.prefix });
         return;
       }
+      if (event.key === 'Escape' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        if (activeDialog() || useQuickAccessStore.getState().isOpen) return;
+        const stop = activeSection()?.querySelector<HTMLElement>('[data-shortcut="stop-learning"]');
+        if (stop && isAvailable(stop)) { consume(); activate(stop); }
+        return;
+      }
       if (!action) return;
       consume();
       if (activeDialog()) return;

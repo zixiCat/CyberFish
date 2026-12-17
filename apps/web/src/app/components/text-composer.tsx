@@ -8,13 +8,14 @@ interface TextComposerProps extends Omit<SubmitTextAreaProps, 'variant' | 'class
   label: string;
   actionLabel: string;
   isBusy?: boolean;
+  onStop?: () => void;
   className?: string;
   layout?: 'stacked' | 'toolbar';
   inputPrefix?: ReactNode;
 }
 
 export const TextComposer = ({
-  id, label, actionLabel, isBusy = false, className = '', layout = 'stacked', inputPrefix,
+  id, label, actionLabel, onStop, isBusy = false, className = '', layout = 'stacked', inputPrefix,
   value, onValueChange, onSubmit, disabled, readOnly, allowClear, ...textAreaProps
 }: TextComposerProps) => {
   const helpId = `${id}-help`;
@@ -65,7 +66,15 @@ export const TextComposer = ({
             Clear text
           </Button>
         )}
-        <Button
+        {isBusy && onStop ? (
+          <Button htmlType="button" className="operation-button" data-shortcut="stop-learning"
+            aria-keyshortcuts="Escape" onClick={event => {
+              // The same button becomes a submit button before the native click finishes.
+              event.preventDefault();
+              onStop();
+              document.getElementById(id)?.focus();
+            }}>Stop</Button>
+        ) : <Button
           type="default"
           htmlType="submit"
           size="middle"
@@ -76,7 +85,7 @@ export const TextComposer = ({
           aria-keyshortcuts="Enter Alt+Enter"
         >
           {actionLabel}
-        </Button>
+        </Button>}
       </div>
     </form>
   );

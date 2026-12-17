@@ -16,16 +16,15 @@ interface RunnerDependencies {
 export const createSelectionAssistantRunner = ({
   config, controller, readSelectedText, generate, appendOutput, onError,
 }: RunnerDependencies) => {
-  let isRunning = false;
+  let active: { id: string; cancel: () => void } | undefined;
 
-  return (inputText?: string) => {
-    if (isRunning) return null;
-    isRunning = true;
+  const run = (inputText?: string, id: string = randomUUID()) => {
+    if (active) return null;
     const abortController = new AbortController();
     const { signal } = abortController;
 
     let entry: SelectionAssistantEntry = {
-      id: randomUUID(),
+      id,
       createdAt: new Date().toISOString(),
       status: 'loading',
       shortcut: controller.getSnapshot().shortcut,
@@ -38,11 +37,19 @@ export const createSelectionAssistantRunner = ({
       entry = { ...entry, ...update };
       controller.publish(entry);
     };
+    const task = { id, cancel: () => {
+      if (active !== task || entry.status === 'complete' || entry.status === 'error') return;
+      active = undefined;
+      abortController.abort();
+      publish({ status: 'cancelled', outputText: '' });
+    } };
+    active = task;
     publish({});
 
     const ids: ProviderIds = {};
     const completion = Promise.resolve().then(async () => {
       try {
+        signal.throwIfAborted();
         entry = { ...entry, inputText: inputText === undefined ? (await readSelectedText()).trim() : entry.inputText };
         if (!entry.inputText) {
           throw new Error(inputText === undefined ? 'No selected text was captured.' : 'Enter some text to start the assistant.');
@@ -59,18 +66,23 @@ export const createSelectionAssistantRunner = ({
           onError(error);
         }
       } catch (error) {
+        if (signal.aborted) return;
         const safeError = error instanceof Error && !(config.apiKey && error.message.includes(config.apiKey))
           ? error : new Error('The selection assistant could not generate a response.');
-        if (!signal.aborted) onError(safeError);
-        publish({
-          ...ids, status: 'error', outputText: '',
-          errorMessage: signal.aborted ? 'Learning cancelled.' : safeError.message,
-        });
+        onError(safeError);
+        publish({ ...ids, status: 'error', outputText: '', errorMessage: safeError.message });
       } finally {
-        isRunning = false;
+        // A stopped provider may settle after the next request starts.
+        if (active === task) active = undefined;
       }
     });
 
-    return { entry, completion, cancel: () => abortController.abort() };
+    return { entry, completion, cancel: task.cancel };
   };
+
+  return Object.assign(run, {
+    cancel(id: string) {
+      if (active?.id === id) active.cancel();
+    },
+  });
 };

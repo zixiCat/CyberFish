@@ -59,6 +59,7 @@ const inAppGroups: readonly ShortcutReferenceGroup[] = [
     shortcuts: [
       { id: 'filter-choice', action: 'Choose a command in the command filter', keys: ['Up', 'Down'], description: 'While the command filter is focused.' },
       { id: 'filter-run', action: 'Run the selected filtered command', keys: ['Enter'], description: 'While the command filter is focused.' },
+      { id: 'stop-learning', action: 'Stop the current Learning request', keys: ['Escape'] },
       { id: 'submit-text', action: 'Submit text to Learning', keys: ['Enter'], description: 'While its text input is focused.' },
       { id: 'newline', action: 'Insert a new line in a text area', keys: ['Ctrl+Enter', 'Cmd+Enter', 'Shift+Enter'] },
     ],

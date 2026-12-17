@@ -34,6 +34,9 @@ const initialState: SelectionAssistantFeedState = {
 export const useSelectionAssistantFeed = (onEntry: () => void) => {
   const sourceRef = useRef<SSE | null>(null);
   const onEntryRef = useRef(onEntry);
+  const submittedId = useRef<string | undefined>(undefined);
+  const cancelled = useRef(new Set<string>());
+  const clearActivity = useRef<() => void>(() => undefined);
   const submissionRef = useRef<SSE | null>(null);
   const [{ isSubmitting, submissionError }, setSubmission] = useSetState({ isSubmitting: false, submissionError: '' });
   const [state, setState] = useSetState<SelectionAssistantFeedState>(initialState);
@@ -54,6 +57,7 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
       if (activity) petEvents.finish('assistant', activity.id, result);
       activity = null;
     };
+    clearActivity.current = () => finishActivity('cancelled');
     const syncActivity = (entry: SelectionAssistantEntry | null, snapshot = false) => {
       if (!entry) {
         if (activity) rememberFinished(activity.entryId);
@@ -86,6 +90,9 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     source.addEventListener('snapshot', (event: SSEvent) => {
       if (sourceRef.current !== source) return;
       const snapshot = parseSseData<SelectionAssistantSnapshot>(event);
+      if (snapshot.entry && (snapshot.entry.status === 'cancelled' || cancelled.current.has(snapshot.entry.id))) {
+        snapshot.entry = null;
+      }
       syncActivity(snapshot.entry, true);
 
       setState({
@@ -99,7 +106,13 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     source.addEventListener('entry', (event: SSEvent) => {
       if (sourceRef.current !== source) return;
       const { entry } = parseSseData<{ entry: SelectionAssistantEntry }>(event);
-      if (finishedEntries.has(entry.id)) return;
+      if (cancelled.current.has(entry.id) || finishedEntries.has(entry.id)) return;
+      if (entry.status === 'cancelled') {
+        rememberFinished(entry.id);
+        if (activity?.entryId === entry.id) finishActivity('cancelled');
+        setState(prev => prev.entry?.id === entry.id ? { entry: null } : {});
+        return;
+      }
       syncActivity(entry);
 
       setState({
@@ -139,15 +152,18 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     if (!inputText || submissionRef.current || state.entry?.status === 'loading' || state.entry?.status === 'streaming') return false;
     setState({ entry: null });
     setSubmission({ isSubmitting: true, submissionError: '' });
+    // Know the ID even if Stop is pressed before the first shared feed event.
+    submittedId.current = globalThis.crypto?.randomUUID?.();
     const source = new SSE(`${apiBaseUrl}/selection-assistant/run`, {
       method: 'POST', start: false,
       headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      payload: JSON.stringify({ inputText }),
+      payload: JSON.stringify({ inputText, id: submittedId.current }),
     });
     submissionRef.current = source;
     const finish = () => {
       if (submissionRef.current !== source) return;
       submissionRef.current = null;
+      submittedId.current = undefined;
       source.close();
       setSubmission({ isSubmitting: false });
     };
@@ -170,7 +186,41 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     return true;
   };
 
+  const stop = () => {
+    const submission = submissionRef.current;
+    const id = submittedId.current ?? state.entry?.id;
+    if (!submission && !id) return;
+    if (id) {
+      const ignored = cancelled.current;
+      ignored.add(id);
+      const oldest = ignored.values().next().value;
+      if (ignored.size > 256 && oldest) ignored.delete(oldest);
+    }
+    submissionRef.current = null;
+    submittedId.current = undefined;
+    clearActivity.current();
+    setSubmission({ isSubmitting: false, submissionError: '' });
+    setState({ entry: null });
+    // Closing a manual POST aborts its provider. Global selection requests
+    // have no local POST, so cancel the exact job observed on the shared feed.
+    if (submission) submission.close();
+    else if (id) {
+      const request = new SSE(`${apiBaseUrl}/selection-assistant/stop`, {
+        method: 'POST', start: false, headers: { 'Content-Type': 'application/json' },
+        payload: JSON.stringify({ id }),
+      });
+      request.addEventListener('done', () => request.close());
+      request.addEventListener('error', () => {
+        request.close();
+        cancelled.current.delete(id);
+        if (!submissionRef.current) setSubmission({ submissionError: 'Could not stop Learning. Check the connection.' });
+      });
+      request.stream();
+    }
+  };
+
   return {
+    stop,
     connectionError: state.connectionError,
     entry: state.entry,
     isConnected: state.isConnected,

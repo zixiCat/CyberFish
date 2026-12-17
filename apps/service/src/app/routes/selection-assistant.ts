@@ -5,15 +5,25 @@ import { closeSseStream, openSseStream, writeSseEvent } from '../services/comman
 
 export default async function (fastify: FastifyInstance) {
   const routes = fastify.withTypeProvider<TypeBoxTypeProvider>();
+  const entryId = Type.String({ format: 'uuid' });
+  routes.post('/selection-assistant/stop', {
+    schema: { body: Type.Object({ id: entryId }), response: { 200: Type.String() } },
+  }, async (request, reply) => {
+    fastify.selectionAssistant.run.cancel(request.body.id);
+    openSseStream(reply);
+    writeSseEvent(reply, 'done', {});
+    closeSseStream(reply);
+  });
+
   routes.post('/selection-assistant/run', {
     schema: {
-      body: Type.Object({ inputText: Type.String({ minLength: 1 }) }),
+      body: Type.Object({ id: Type.Optional(entryId), inputText: Type.String({ minLength: 1 }) }),
       response: { 200: Type.String() },
     },
   }, async (request, reply) => {
     const inputText = request.body.inputText.trim();
     if (!inputText) return reply.badRequest('Enter some text to start the assistant.');
-    const task = fastify.selectionAssistant.run(inputText);
+    const task = fastify.selectionAssistant.run(inputText, request.body.id);
     if (!task) return reply.conflict('The selection assistant is busy. Wait for the current response.');
 
     openSseStream(reply);

@@ -1,7 +1,7 @@
 export interface SelectionAssistantEntry {
   id: string;
   createdAt: string;
-  status: 'loading' | 'streaming' | 'complete' | 'error';
+  status: 'loading' | 'streaming' | 'complete' | 'error' | 'cancelled';
   shortcut: string;
   inputText: string;
   outputText: string;

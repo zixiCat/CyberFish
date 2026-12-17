@@ -424,10 +424,80 @@ test('aborting a manual request discards partial output and releases the busy lo
   task.cancel();
   await task.completion;
   assert.deepEqual(assistant.logs, []);
-  assert.equal(assistant.getSnapshot().entry.status, 'error');
+  assert.equal(assistant.getSnapshot().entry.status, 'cancelled');
   assert.equal(assistant.getSnapshot().entry.outputText, '');
   assert(!assistant.entries.some(x => x.outputText === 'late'));
   const next = assistant.run('second');
   next.cancel();
   await next.completion;
+});
+
+test('Stop targets one selection, frees the runner immediately and ignores late provider activity', async () => {
+  const app = require('fastify')();
+  const jobs = [];
+  const assistant = fixture({ generate: (text, publish, signal) => new Promise(resolve => {
+    jobs.push({ text, publish, signal, resolve });
+    publish('partial ' + text);
+  }) });
+  app.decorate('selectionAssistant', assistant);
+  await app.register(routes);
+  const stop = id => app.inject({ method: 'POST', url: '/selection-assistant/stop', payload: { id } });
+  try {
+    const selection = assistant.run();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal((await stop('bad-id')).statusCode, 400);
+    assert.equal(jobs[0].signal.aborted, false);
+    assert.match((await stop(selection.entry.id)).body, /event: done/);
+    assert.equal(jobs[0].signal.aborted, true);
+    assert.equal(assistant.getSnapshot().entry.status, 'cancelled');
+    const second = assistant.run('next');
+    assert(second);
+    await stop(selection.entry.id);
+    jobs[0].publish('late');
+    jobs[0].resolve('late');
+    await selection.completion;
+    assert.equal(assistant.getSnapshot().entry.id, second.entry.id);
+    assert.equal(jobs[1].signal.aborted, false);
+    assert.equal(assistant.run('third'), null);
+    jobs[1].resolve('new result');
+    await second.completion;
+    assert.deepEqual(assistant.logs, ['new result']);
+    assert.deepEqual(assistant.errors, []);
+  } finally { await app.close(); }
+});
+
+test('closing a manual SSE POST aborts the provider and allows a replacement before it settles', { timeout: 6000 }, async () => {
+  const app = require('fastify')();
+  const aborted = Promise.withResolvers();
+  const late = Promise.withResolvers();
+  const assistant = fixture({ generate: async (text, publish, signal) => {
+    if (text === 'next') return 'replacement';
+    signal.addEventListener('abort', () => aborted.resolve(), { once: true });
+    publish('partial');
+    return late.promise;
+  } });
+  app.decorate('selectionAssistant', assistant);
+  await app.register(require('@fastify/sensible'));
+  await app.register(routes);
+  const url = await app.listen({ port: 0, host: '127.0.0.1' });
+  const run = (inputText, id) => fetch(url + '/selection-assistant/run', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, inputText }),
+  });
+  try {
+    const id = require('node:crypto').randomUUID();
+    const response = await run('first', id);
+    assert.equal(assistant.getSnapshot().entry.id, id);
+    await response.body.cancel();
+    await aborted.promise;
+    const next = await run('next');
+    assert.equal(next.status, 200);
+    assert.match(await next.text(), /replacement/);
+    late.resolve('stale');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(assistant.getSnapshot().entry.outputText, 'replacement');
+    assert.deepEqual(assistant.logs, ['replacement']);
+  } finally {
+    late.resolve('stale');
+    await app.close();
+  }
 });

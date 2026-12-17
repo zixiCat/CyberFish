@@ -68,3 +68,29 @@ test('other keys and Shift+Enter keep their native editing behavior', () => {
     assert.deepEqual(fixture(overrides), { caret: undefined, changes: [], submissions: 0, prevented: false });
   }
 });
+
+test('busy Learning replaces submit with Stop, prevents re-submission and restores input focus', () => {
+  const module = { exports: {} };
+  const source = readFileSync(require.resolve('../apps/web/src/app/components/text-composer.tsx'), 'utf8');
+  const actions = [];
+  require('node:vm').runInNewContext(transformSync(source, {
+    loader: 'tsx', jsx: 'automatic', format: 'cjs',
+  }).code, {
+    module, exports: module.exports,
+    document: { getElementById: id => ({ focus: () => actions.push('focus ' + id) }) },
+    require: name => name === 'react/jsx-runtime' ? require(name) : {
+      Button: 'button', SubmitTextArea: 'textarea', LoadingIndicator: 'spinner',
+    },
+  });
+  const render = isBusy => module.exports.TextComposer({
+    id: 'learn', value: '', isBusy, actionLabel: 'Learn', onSubmit: () => actions.push('submit'),
+    onStop: () => actions.push('stop'),
+  }).props.children.at(-1).props.children.at(-1).props;
+  assert.equal(render(false).htmlType, 'submit');
+  const button = render(true);
+  assert.equal(button.htmlType, 'button');
+  assert.equal(button.children, 'Stop');
+  assert.equal(button['aria-keyshortcuts'], 'Escape');
+  button.onClick({ preventDefault: () => actions.push('prevent') });
+  assert.deepEqual(actions, ['prevent', 'stop', 'focus learn']);
+});

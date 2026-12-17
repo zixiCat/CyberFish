@@ -24,7 +24,7 @@ export function LearnPanel({ onEntry, ref }: LearnPanelProps) {
   return <section className="panel" aria-label="Learning">
     <TextComposer layout="toolbar" inputPrefix={<BookOpen size={16} />} id="selection-assistant-input" label="Word, phrase or sentence" placeholder="A word, phrase or sentence…"
       value={text} onValueChange={value => setState({ text: value })} onSubmit={() => { feed.submitText(text); }}
-      isBusy={busy} actionLabel="Learn" autoSize={{ minRows: 1, maxRows: 10 }} maxLength={4000} />
+      isBusy={busy} onStop={feed.stop} actionLabel="Learn" autoSize={{ minRows: 1, maxRows: 10 }} maxLength={4000} />
     <div className="flex flex-col gap-5 p-5">
       {error ? <Alert type="error" showIcon title={error} /> : result && feed.entry ? <>
         <LearnResult key={feed.entry.id} result={result} entryId={feed.entry.id} input={feed.entry.inputText} />

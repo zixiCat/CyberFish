@@ -3,7 +3,7 @@ import type { ProviderIds } from '../../services/learning/responses';
 export type SelectionAssistantEntry = ProviderIds & {
   id: string;
   createdAt: string;
-  status: 'loading' | 'streaming' | 'complete' | 'error';
+  status: 'loading' | 'streaming' | 'complete' | 'error' | 'cancelled';
   shortcut: string;
   inputText: string;
   outputText: string;
