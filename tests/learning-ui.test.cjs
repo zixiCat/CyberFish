@@ -374,3 +374,30 @@ test('GIF playback stops within four seconds and reduced motion uses the true pr
   assert.equal(image().props.src, imageState.url);
   effects.forEach(effect => effect.cleanup?.()); assert.equal(mediaListener, undefined);
 });
+
+test('grammar labels expand accessibly and copy separately from pronunciation and speech', async () => {
+  for (const [kind, partsOfSpeech, expected] of [
+    ['word', ['transitive', 'vi'], [['vt.', 'transitive verb'], ['vi.', 'intransitive verb']]],
+    ['word', ['noun'], [['n.', 'noun']]],
+    ['word', ['adj.'], [['adj.', 'adjective']]],
+    ['word', ['adverb'], [['adv.', 'adverb']]],
+    ['word', ['prefix'], [['pref.', 'prefix']]],
+    ['phrase', ['verb phrase'], [['v. phr.', 'verb phrase']]],
+    ['word', undefined, []], ['sentence', ['noun'], []], ['word', [{}], []],
+  ]) {
+    const fixture = resultFixture({ ...word('open'), kind, partsOfSpeech });
+    const tree = fixture.render();
+    const labels = nodes(tree).filter(node => node.props?.['aria-description'] === 'Copy part of speech');
+    assert.deepEqual(labels.map(({ props }) => [props.children, props['aria-label']]), expected);
+    for (const { props } of labels) {
+      await props.onClick(click);
+      assert.equal(fixture.copied(), props.children);
+    }
+    if (kind === 'word') {
+      await copyTarget(tree, 'IPA').props.onClick(click);
+      assert.equal(fixture.copied(), word().ipa);
+      nodes(tree).find(node => node.type === 'SpeechPlaybackButton').props.onClick();
+      assert.equal(fixture.spoken(), 'open');
+    }
+  }
+});

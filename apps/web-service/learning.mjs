@@ -6,6 +6,7 @@ import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Type } from '@sinclair/typebox';
+import { partNames, readPartsOfSpeech } from '../../shared/learning/parts-of-speech.cjs';
 import { Value } from '@sinclair/typebox/value';
 
 const instructions = readFileSync(new URL('./learning.txt', import.meta.url), 'utf8');
@@ -13,6 +14,8 @@ const field = Type.String({ minLength: 1, maxLength: 4000 });
 const optional = Type.Union([field, Type.Null()]);
 const schema = Type.Object({
   kind: Type.Union(['word', 'phrase', 'sentence', 'interpretation'].map(x => Type.Literal(x))),
+  partsOfSpeech: Type.Optional(Type.Array(Type.Union(Object.keys(partNames).map(label => Type.Literal(label))),
+    { maxItems: 3, uniqueItems: true })),
   headword: field, ipa: optional, correction: optional, suggestion: field, casual: field,
   similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, wordParts: Type.Union([optional, Type.Object({
     kind: field, parts: Type.Array(Type.Object({ chunk: field, meaning: field }), { maxItems: 6 }), sense: Type.Optional(field),
@@ -85,6 +88,7 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     check(output);
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
     const vocabulary = value.kind === 'word' || value.kind === 'phrase';
+    value.partsOfSpeech = readPartsOfSpeech(value.kind, value.partsOfSpeech);
     value.wordParts = value.kind === 'word' ? readWordParts(value.wordParts, value.headword, value.simple) : null;
     if (!vocabulary) value.examples = [];
     if (!Value.Check(schema, value) || (vocabulary && !value.examples.length)) throw new Error();

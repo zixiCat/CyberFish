@@ -20,7 +20,7 @@ test('authenticated allowlist and Learning use only configured routes with isola
   const commandKey = secret(), learningKey = secret();
   const requests = [];
   const field = 'fixture';
-  const lesson = { kind: 'word', headword: field, ipa: null, correction: null, suggestion: field, casual: field,
+  const lesson = { kind: 'word', headword: field, partsOfSpeech: ['noun'], ipa: null, correction: null, suggestion: field, casual: field,
     similar: [], simple: field, explanation: field, wordParts: null, mnemonic: field, examples: [field],
     contrast: field, scene: field, chinese: { meaning: field, explanation: field } };
   let echo = false;
@@ -68,6 +68,7 @@ test('authenticated allowlist and Learning use only configured routes with isola
   const chat = await post('/selection-assistant/run', { inputText: 'fixture' });
   const progress = chat.body.split('\n').filter(line => line.startsWith('data: ')).map(line =>
     JSON.parse(line.slice(6)).entry).find(entry => entry?.status === 'streaming');
+  assert.deepEqual(JSON.parse(progress.outputText).partsOfSpeech, ['n.']);
   assert.equal(JSON.parse(progress.outputText).suggestion, field);
   assert(!progress.image && !progress.outputText.includes('chinese'));
   assert.match(chat.body, /"status":"complete"/);

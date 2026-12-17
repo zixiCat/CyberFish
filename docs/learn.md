@@ -11,6 +11,13 @@ the shared SSE feed. Only the completed, validated lesson can enable speech,
 reveal, logging and GIF generation. Dropping a manual submission cancels its
 upstream request. Reconnecting to the shared feed restores the latest snapshot.
 
+The lesson's `partsOfSpeech` array describes the uses taught in the explanation and
+examples. It can include up to three labels, such as `vt.` for “Open the door” and
+`vi.` for “The door opened”. Each label has a full accessible name and copies
+its abbreviation independently. Phrases can have whole-expression labels.
+Sentences, uncertain interpretations and older results without labels display
+none. The shared parser normalizes known labels without another request.
+
 Learning defaults to `gpt-6.1-terra` with Responses streaming, text format, low
 verbosity and reasoning effort `none`. It uses standard mode by default and
 omits the optional reasoning summary. Rejected Terra settings fail without

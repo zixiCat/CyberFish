@@ -418,3 +418,43 @@ test('only complete lessons qualify for media, and only projected English rows q
     assert.equal(readLessonPreview(invalid), null);
   }
 });
+
+test('parts of speech follow the taught use through preview, service and saved lesson', () => {
+  const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
+  const { learningResultSchema } = require('../apps/service/src/app/services/learning/learning-result.ts');
+  const { Value } = require('@sinclair/typebox/value');
+  assert.match(learningInstructions, /only if each use is taught/);
+  assert.match(learningInstructions, /direct object/);
+  for (const [headword, partsOfSpeech, expected, examples, kind = 'word'] of [
+    ['book', ['noun'], ['n.'], ['I read a book.']],
+    ['open', ['transitive verb'], ['vt.'], ['Open the door.']],
+    ['open', 'VI.', ['vi.'], ['The door opened.']],
+    ['open', ['verb', 'vt', 'intransitive', 'v.t.'], ['vt.', 'vi.'], ['Open the door.', 'The door opened.']],
+    ['open', ['adjective'], ['adj.'], ['The door is open.']],
+    ['quickly', ['ADV'], ['adv.'], ['She spoke quickly.']],
+    ['Omni-', ['prefix'], ['pref.'], ['Omnidirectional means in all directions.']],
+    ['take care of', 'verb_phrase', ['v. phr.'], ['I take care of our cat.'], 'phrase'],
+    ['give up', ['phrasal verb'], ['phr. v.'], ['Never give up.'], 'phrase'],
+    ['The door opened.', ['vi.'], [], [], 'sentence'],
+    ['?', ['noun'], [], [], 'interpretation'],
+    ['open', undefined, [], ['Open the door.']],
+    ['open', [null, {}, 'constructor', '<script>', 'word', 'noun phrase'], [], ['Open the door.']],
+    ['give up', ['phrase', 'noun'], [], ['Never give up.'], 'phrase'],
+  ]) {
+    const { kind: _kind, headword: _headword, ...rest } = word(headword);
+    const raw = JSON.stringify({ kind, headword, partsOfSpeech, ...rest,
+      wordParts: null, simple: examples[0] || headword, explanation: examples.join(' ') || headword, examples });
+    const lesson = parseLearningResult(raw, headword);
+    assert.deepEqual(lesson.partsOfSpeech, expected);
+    assert.deepEqual(readLearningResult(raw).partsOfSpeech, expected);
+    assert.deepEqual(readLearningResult(JSON.stringify(lesson)).partsOfSpeech, expected);
+    assert(Value.Check(learningResultSchema, lesson));
+    assert(!Value.Check(learningResultSchema, { ...lesson, partsOfSpeech: ['nonsense'] }));
+    const snapshots = [];
+    const preview = createLessonPreview(headword, text => snapshots.push(readLessonPreview(text)));
+    for (let i = 1; i <= raw.length; i++) preview(raw.slice(0, i));
+    assert.deepEqual(snapshots.at(-1).partsOfSpeech, expected);
+    if (expected.length) assert(snapshots.some(s => !s.simple && s.partsOfSpeech.length));
+    for (const s of snapshots) if (s.partsOfSpeech.length) assert.deepEqual(s.partsOfSpeech, expected);
+  }
+});

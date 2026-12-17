@@ -1,3 +1,4 @@
+const { readPartsOfSpeech } = require('./parts-of-speech.cjs');
 const { readWordParts } = require('./word-parts.cjs');
 
 // Accept cumulative provider text. Scan each new character once, keeping only
@@ -48,6 +49,8 @@ function createLessonPreview(input, publish, secrets = []) {
     const word = kind === 'word';
     const correction = english(live.correction);
     const preview = {
+      // Wait for the complete property so a partial label cannot change meaning.
+      partsOfSpeech: readPartsOfSpeech(kind, fields.partsOfSpeech),
       kind, headword, ipa: word ? english(live.ipa) || null : null,
       correction: live.correction === null || correction.toLowerCase() === input.toLowerCase() ? null : correction,
       suggestion: english(live.suggestion), casual: english(live.casual),

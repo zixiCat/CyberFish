@@ -1,4 +1,5 @@
 import { Type, type Static } from '@sinclair/typebox';
+import { partNames, readPartsOfSpeech } from '../../../../../../shared/learning/parts-of-speech.cjs';
 import { Value } from '@sinclair/typebox/value';
 import { readWordParts, wordPartsSchema } from './word-parts';
 
@@ -7,6 +8,8 @@ const optionalText = Type.Union([text, Type.Null()]);
 const rememberSchema = Type.Union([Type.Array(Type.String({ minLength: 1, maxLength: 200 }), { minItems: 1, maxItems: 2 }), Type.Null()]);
 export const learningResultSchema = Type.Object({
   kind: Type.Union([Type.Literal('word'), Type.Literal('phrase'), Type.Literal('sentence'), Type.Literal('interpretation')]),
+  partsOfSpeech: Type.Optional(Type.Array(Type.Union(Object.keys(partNames).map(label => Type.Literal(label))),
+    { maxItems: 3, uniqueItems: true })),
   headword: text, ipa: optionalText, correction: optionalText,
   suggestion: text, casual: text, similar: Type.Array(text, { maxItems: 5 }),
   simple: text, explanation: text, wordParts: Type.Union([wordPartsSchema, Type.Null()]),
@@ -24,6 +27,7 @@ export function parseLearningResult(output: string, input: string): LearningResu
   if (result && typeof result === 'object' && 'headword' in result && typeof result.headword === 'string') {
     const raw = result as Record<string, unknown>;
     // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
+    raw.partsOfSpeech = readPartsOfSpeech(raw.kind, raw.partsOfSpeech);
     raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword, raw.simple) : null;
     if (raw.kind !== 'word' && raw.kind !== 'phrase') raw.examples = [];
     if (!Value.Check(rememberSchema, raw.remember)) delete raw.remember;
@@ -49,6 +53,7 @@ Use sentence for a complete thought, e.g. "I want to get rid of these old clothe
 For a phrase use the whole English expression as headword and show it in context in the examples.
 Return ONLY JSON with exactly these fields:
 kind (word|phrase|sentence|interpretation), headword (English word or short English summary),
+partsOfSpeech (array of 0-3 labels for the English headword in this lesson),
 ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
@@ -60,6 +65,17 @@ All fields outside chinese MUST contain English only, with IPA symbols permitted
 Do not put Chinese in examples, parentheses or other English fields.
 Never fabricate a correction for an already correct word or sentence. A synonym or style preference
 is a suggestion, not a correction. Keep an unchanged correct word's correction null.
+Keep kind separate from partsOfSpeech. For word choose from noun, transitive verb, intransitive verb,
+verb, adjective, adverb, preposition, pronoun, conjunction, determiner, interjection, auxiliary verb,
+modal verb, article, numeral, particle, prefix, suffix, combining form. Treat an isolated affix such as
+omni- as kind word with ["prefix"]. For phrase classify the whole expression only when appropriate:
+phrasal verb, verb phrase, noun phrase, adjective phrase, adverb phrase or prepositional phrase.
+Use [] for sentence, interpretation or uncertain classification. Never label the words inside a sentence.
+Match the definition, explanation and examples. Include multiple labels only if each use is taught
+and illustrated. Omit unrelated dictionary senses. Distinguish transitive uses (take a direct object)
+from intransitive uses (no direct object). Prefer specific labels over verb. For open in "Open the door"
+use ["transitive verb"], in "The door opened" use ["intransitive verb"], and in "The door is open"
+use ["adjective"]. Use both verb labels if explaining and illustrating both verb patterns.
 Do not invent etymology. Give every word a useful wordParts object for the sense being taught.
 Prefer a transparent base with affixes or a compound (morphology). For borrowed words,
 use documented historical components (origin) or a spelling-aligned teaching breakdown

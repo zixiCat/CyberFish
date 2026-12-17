@@ -2,7 +2,7 @@ import { Button, message } from 'antd';
 import { useId } from 'react';
 import { useSetState } from 'react-use';
 import type { LearningResult, LessonPreview } from './learning-result';
-import { displayWordParts } from './word-parts';
+import { displayWordParts, partNames } from './word-parts';
 import { MemoryGif } from './memory-gif';
 import { useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
@@ -42,6 +42,11 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
         <div className="flex flex-wrap items-center gap-2.5">
+          {result.partsOfSpeech.map(part => (
+            <span key={part} className="rounded-sm bg-(--app-code-bg) px-1.25 text-sm font-medium">
+              <span {...copyText('part of speech', part)} aria-label={partNames[part]}>{part}</span>
+            </span>
+          ))}
           {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
           {result.ipa && <span {...copyText('IPA', result.ipa)}>{result.ipa}</span>}
         </div>

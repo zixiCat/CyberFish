@@ -35,3 +35,26 @@ test('vocabulary and sentence previews keep their distinct contracts and suppres
   assert(full.every(x => !x.explanation && !x.examples.length && !x.wordParts && !x.ipa));
   assert.throws(() => createLessonPreview('', () => {})('x'.repeat(100001)));
 });
+
+test('grammar previews never publish a partial list or guess a label from a prefix', () => {
+  const updates = [];
+  const project = createLessonPreview('open', text => updates.push(JSON.parse(text)));
+  const start = '{"kind":"word","headword":"open","partsOfSpeech":["vt.", "vi';
+  project(start);
+  assert.deepEqual(updates.at(-1).partsOfSpeech, []);
+  project(start + '."],"ipa":"/');
+  assert.deepEqual(updates.at(-1).partsOfSpeech, ['vt.', 'vi.']);
+  assert.deepEqual(stream({ ...word(), partsOfSpeech: ['noun phrase'] }).at(-1).partsOfSpeech, []);
+});
+
+test('grammar aliases normalize to the same labels on a second pass', () => {
+  const { readPartsOfSpeech, partNames } = require('../shared/learning/parts-of-speech.cjs');
+  for (const [label, name] of Object.entries(partNames)) {
+    const kind = name.includes('phrase') || name === 'phrasal verb' ? 'phrase' : 'word';
+    assert.deepEqual(readPartsOfSpeech(kind, [name, label]), [label]);
+    assert.deepEqual(readPartsOfSpeech(kind, [label]), [label]);
+  }
+  assert.deepEqual(readPartsOfSpeech('word', 'v.t. / v.i.'), ['vt.', 'vi.']);
+  assert.deepEqual(readPartsOfSpeech('word', ['auxiliary', 'aux v']), ['aux.']);
+  assert.deepEqual(readPartsOfSpeech('phrase', 'adverbial phrase'), ['adv. phr.']);
+});

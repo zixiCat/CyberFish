@@ -1,7 +1,8 @@
-import { readWordParts, type WordParts } from './word-parts';
+import { readPartsOfSpeech, readWordParts, type WordParts } from './word-parts';
 
 export interface LearningResult {
   kind: 'word' | 'phrase' | 'sentence' | 'interpretation'; headword: string;
+  partsOfSpeech: string[];
   ipa: string | null; correction: string | null; suggestion: string; casual: string;
   similar: string[]; simple: string; explanation: string; wordParts: WordParts | null;
   mnemonic?: string; examples: string[]; contrast?: string; scene: string;
@@ -17,6 +18,7 @@ function readRows(output: string, preview: boolean) {
     typeof result[key] === 'string' && (preview || result[key].trim()))) return null;
   if (!result.headword.trim()) return null;
   if (!['ipa', 'correction'].every(key => result[key] === null || typeof result[key] === 'string')) return null;
+  result.partsOfSpeech = readPartsOfSpeech(result.kind, result.partsOfSpeech);
   result.wordParts = result.kind === 'word' && (!preview || result.wordParts)
     ? readWordParts(result.wordParts, result.headword, result.simple) : null;
   if (result.kind !== 'word' && result.kind !== 'phrase') result.examples = [];
