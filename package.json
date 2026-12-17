@@ -4,6 +4,8 @@
   "description": "CyberFish web and service control panel for personal scripts.",
   "license": "MIT",
   "scripts": {
+    "site:build": "node scripts/build-site.mjs",
+    "site:test": "npm run site:build && node --test tmp/site/scripts/*.test.mjs && node tmp/site/scripts/verify.mjs apps/web-service",
     "test:input": "node --test tests/text-submit-key.test.cjs",
     "test:shortcuts": "node --test tests/keyboard-shortcuts.test.cjs tests/shortcut-reference.test.cjs tests/shortcut-configuration.test.cjs",
     "test:settings": "node --test tests/settings.test.cjs",

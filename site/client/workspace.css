@@ -1,0 +1,129 @@
+.fish-header,.fish-header nav,.fish-tools,.fish-actions,.fish-output-heading{display:flex;align-items:center;gap:10px}
+.workspace-navigation{container-type:inline-size;padding:max(0px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left))}
+.fish-header{max-width:1560px;margin:auto;height:50px;justify-content:space-between;flex-wrap:nowrap}
+.fish-header nav{gap:5px;min-width:0}
+.fish-header a{display:flex;align-items:center;justify-content:center;padding-inline:10px;white-space:nowrap;height:32px;border-radius:8px;font-size:14px;font-weight:500;color:var(--app-text-secondary);text-decoration:none;transition:background-color .16s ease-out}
+.fish-header a:hover{background:color-mix(in srgb,var(--app-text) 5%,transparent)}
+.fish-header a[aria-current]{background:color-mix(in srgb,var(--app-text) 15%,transparent);color:var(--app-text)}
+.fish-header a:focus-visible{outline:2px solid var(--app-color-primary);outline-offset:-2px}
+.fish-tools{flex-shrink:0}
+.fish-header .ant-btn{width:32px!important;height:32px!important;min-width:0;padding:0;flex-shrink:0}
+.fish-themes,.fish-keys,.fish-header .ant-segmented-item-label{display:flex;align-items:center;justify-content:center}
+.fish-header .ant-segmented-item-label{width:28px!important;height:28px!important;min-height:0}
+.fish-more,.fish-prompt-short{display:none}
+.app-shell[data-layout=workspace]{min-height:100dvh}
+.fish-content{--available:calc(100dvh - 50px - env(safe-area-inset-top));grid-template-columns:minmax(0,1fr);align-content:stretch;min-height:var(--available);padding:20px max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.fish-content section[hidden]{display:none}
+.fish-content>.workspace-section{grid-area:1/1}
+/* Share one desktop-size stage across tabs. Leave room below narrow command rows. */
+.fish-girl{grid-area:1/1;place-self:end;position:relative;width:160px;height:190px;margin:0 1px 5px 0;overflow:clip;overflow-clip-margin:8px;pointer-events:none;user-select:none}
+.fish-girl img{width:100%;height:100%;object-fit:contain}
+.fish-girl video{position:absolute;left:-133.3333px;top:-33.3333px;width:426.6667px;height:240px;max-width:none;object-fit:contain}
+.fish-content:has(>.workspace-section:not([hidden]) .fish-lesson-body) .fish-girl{display:none}
+.fish-content:has(.fish-girl) .fish-intro{padding-bottom:195px}
+.fish-content:has(.fish-girl) .fish-list:has(.fish-argument){padding-bottom:195px}
+@media(max-width:42.5rem){
+  .fish-content:has(>.workspace-section:not([hidden]) .fish-list){height:var(--available);min-height:440px;grid-template-rows:minmax(0,1fr)}
+  .fish-content>.workspace-section{min-height:0}
+  .fish-content:has(.fish-girl) .fish-list{padding-bottom:195px}
+  .fish-content .fish-list .command-list-scroll{flex:1}
+}
+.fish-content .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.fish-content .panel{min-height:0;font-size:14px}
+.fish-content .text-composer-toolbar,.fish-actions{display:flex;flex-wrap:nowrap;gap:10px;padding:10px 20px}
+.fish-content .text-composer-toolbar>div:first-of-type{min-width:0;flex:1 1 0}
+.fish-content .text-composer-toolbar>div:last-of-type{flex-shrink:0}
+.fish-content .text-composer-toolbar .pointer-events-none{display:flex;align-items:center;gap:10px;right:0;top:0;height:32px;overflow:hidden}
+.fish-content .text-composer-toolbar svg{flex-shrink:0}
+.fish-content .text-composer-toolbar textarea.ant-input{padding-left:26px!important;line-height:22px!important;overflow-wrap:anywhere}
+.fish-placeholder{font-size:14px;line-height:22px;color:color-mix(in srgb,var(--app-text) 42%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fish-actions .ant-input-affix-wrapper{min-width:0;flex:1;padding:0}
+.fish-actions .ant-input-prefix{margin-inline-end:10px}
+.fish-content .operation-button.ant-btn{height:32px;min-width:0;flex-shrink:0;padding-inline:15px}
+.fish-list .command-list{grid-template-columns:minmax(0,1fr);gap:10px}
+.fish-list .command-list-scroll{padding:10px;flex:1 0 auto}
+.fish-row{min-width:0;border-radius:var(--app-radius-control);transition:background-color .16s ease-out}
+.fish-row[data-current=true]{background:color-mix(in srgb,var(--app-text) 12%,transparent)}
+.fish-row .command-option.ant-btn{white-space:normal;overflow-wrap:anywhere;height:auto;display:flex;align-items:stretch;flex-direction:column;gap:8px;padding:5px 15px;min-height:65px}
+.fish-row .command-option.ant-btn>span{display:block;text-align:left;min-width:0;width:100%}
+.fish-list .command-name{font-weight:600;line-height:20px}
+.fish-list .command-value{font:14px/20px monospace;margin-top:5px;color:var(--app-text-secondary)}
+.fish-argument{padding:0 10px 10px}
+.fish-output-heading{justify-content:space-between;margin-bottom:10px;font-size:14px}
+.ant-modal-root.fish-search-modal .ant-modal-mask{background:transparent;backdrop-filter:none}
+.fish-dialog .terminal-output{height:auto;min-height:120px;max-height:50dvh;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.fish-dialog .terminal-line{white-space:pre-wrap;overflow-wrap:anywhere}
+.fish-padding{padding:15px}
+.fish-field,.fish-settings,.fish-overflow,.fish-search,.fish-shortcuts{display:flex;flex-direction:column;gap:10px}
+.fish-settings{gap:20px;padding:10px 5px}
+.fish-muted{color:var(--app-text-secondary);font-size:14px;overflow-wrap:anywhere}
+.fish-overflow{align-items:flex-start;padding-top:10px}
+.fish-shortcuts,.fish-search>div{overflow-y:auto;max-height:60dvh}
+.fish-shortcuts>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-block:5px}
+.fish-shortcuts kbd{white-space:nowrap;padding:2px 6px;background:var(--app-code-bg);border-radius:4px;font-size:14px}
+.fish-search .ant-btn{justify-content:flex-start;text-align:left;white-space:normal;height:auto;min-height:36px;overflow-wrap:anywhere}
+.fish-search .ant-btn>span{min-width:0}
+@media(max-width:650px){
+  .workspace-navigation{padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+  .fish-header,.fish-header .fish-tools{gap:5px}
+  .fish-header a{padding-inline:8px}
+  .fish-content{padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .fish-content .text-composer-toolbar,.fish-actions{padding:10px 12px;gap:8px}
+  .fish-content .operation-button.ant-btn{padding-inline:12px}
+  .fish-content .ant-input,.fish-settings input,.fish-search input{font-size:16px!important}
+  .fish-content .ant-input::placeholder{font-size:14px}
+  .fish-settings{gap:15px}
+  .fish-header .ant-segmented-item-label{width:26px!important}
+}
+@container (max-width:385px){
+  .fish-header a{padding-inline:6px}
+  .fish-header,.fish-header nav,.fish-header .fish-tools{gap:3px}
+  .fish-header .ant-segmented-item-label{width:24px!important;height:26px!important}
+}
+@container (max-width:339px){
+  .fish-themes,.fish-keys{display:none}
+  .fish-more{display:flex}
+  .fish-header .fish-tools{gap:5px}
+}
+@media(max-width:405px){
+  .fish-content .text-composer-toolbar,.fish-actions{padding-inline:10px}
+  .fish-actions .operation-button.ant-btn{padding-inline:10px}
+}
+@media(max-width:359px){
+  .fish-prompt-full{display:none}
+  .fish-prompt-short{display:inline}
+  .fish-actions{gap:5px}
+  .fish-actions .operation-button.ant-btn{padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){.fish-header a,.fish-row{transition:none}}
+.fish-settings-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:10px}
+.fish-settings-title .fish-muted{font-weight:400;user-select:text}
+.fish-config-layout{height:100%;display:flex;gap:20px;padding-left:20px;min-height:0}
+.fish-config-layout nav{flex:none;width:140px;align-self:flex-start;border-left:2px solid var(--app-code-bg);display:flex;flex-direction:column}
+.fish-config-layout nav button{border:0;background:transparent;color:var(--app-text-secondary);padding:5px 10px;text-align:left;font:inherit;cursor:pointer}
+.fish-config-layout nav button[aria-current]{color:var(--app-text);font-weight:600;box-shadow:-2px 0 var(--app-color-primary)}
+.fish-config .fish-settings{min-width:0;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 20px 0 0;gap:20px}
+.fish-config .fish-settings section{display:flex;flex-direction:column;gap:20px}
+.fish-config h3{font-size:16px;font-weight:600;margin:0}
+.fish-config .fish-field{gap:5px;min-width:0}
+.fish-config .fish-field>label:first-child{font-weight:500}
+.fish-config .fish-field p{margin:0;line-height:20px}
+.fish-config .fish-field>.ant-input-affix-wrapper{max-width:440px}
+.fish-config #fish-model{max-width:320px}
+.fish-save{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;align-items:center}
+.fish-save [role=alert]{flex:1 0 100%;text-align:left;color:var(--app-text);font-size:14px;max-height:20dvh;overflow:auto}
+.fish-save [role=status]{margin-right:auto}
+@media(max-width:599px){
+  .fish-config-layout{flex-direction:column;gap:15px}
+  .fish-config-layout nav{flex-direction:row;border:0;width:auto}
+  .fish-config-layout nav button[aria-current]{box-shadow:inset 0 -2px var(--app-color-primary)}
+  .fish-save [role=status]{width:100%;text-align:left}
+  .fish-config .fish-field input{min-width:0}
+}
+
+.fish-field select{max-width:100%;min-width:0;background:var(--app-bg);color:var(--app-text);border:1px solid var(--app-border);border-radius:6px;padding:6px 8px;font:inherit}
+@media(max-width:600px){
+ .fish-config-layout nav{flex-wrap:wrap;padding-right:8px}
+ .fish-config-layout nav button{padding:5px;font-size:13px}
+ .fish-field select{font-size:16px}
+}

@@ -6,6 +6,10 @@
 
 CyberFish uses a neutral gray interface and a [fish-girl mascot](./brand/README.md). The same character appears in the app icon, avatar, and animated desktop companion.
 
+The desktop application and [hosted web app](site/README.md) share this repository.
+Both Settings screens display `CyberFish v<version>` from the root `package.json`.
+Use `npm run site:build` for a local Worker build or `npm run site:test` to build and verify it.
+
 CyberFish is a small Nx workspace with:
 
 - a Fastify service that discovers runnable script commands and streams output over Server-Sent Events
