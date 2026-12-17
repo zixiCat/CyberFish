@@ -1,5 +1,6 @@
 // Assemble the standalone Worker from the same sources and release as desktop.
 // The Sites checkout supplies its own hosting identity and storage bindings.
+import { buildSync } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -27,6 +28,12 @@ for (const path of git(root, 'ls-files', '-z', '--', 'site/').split('\0').filter
   }
   files.set(path.slice('site/'.length), read(path));
 }
+// Bundle the same Motion controller and selection geometry into the standalone client.
+const highlight = buildSync({
+  entryPoints: [join(root, 'apps/web/src/app/features/learn/copy-highlight.ts')],
+  format: 'iife', globalName: 'copyHighlight', bundle: true, minify: true, write: false,
+});
+files.set('client/copy-highlight.js', highlight.outputFiles[0].text);
 const pkg = JSON.parse(files.get('package.json'));
 files.set('package.json', JSON.stringify({ ...pkg, version }, null, 2) + '\n');
 for (const name of ['poster.png', 'idle-idle-breathing.webm', 'sleep-fall-asleep.webm', 'sleep-sleep.webm', 'sleep-wake-up.webm']) {

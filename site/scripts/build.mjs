@@ -36,7 +36,7 @@ ${shared}
 ${read('worker/image-settings.mjs').replace(/^export /gm, '')}
 ${read('client/quick-access.js').replace(/^export /gm, '')}
 ${read('client/speech.js').replace(/^export /gm, '')}
-${['workspace','fish-girl','commands','settings','memory-gif','learning'].map(name => read('client/' + name + '.js')).join('\n')}
+${['workspace','fish-girl','commands','settings','memory-gif','copy-highlight','learning'].map(name => read('client/' + name + '.js')).join('\n')}
 return Workspace;`;
 // The fingerprint identifies a particular deployment in build logs only.
 const webBuild = hash(JSON.stringify([release, assets, workspace, styles, backend])).slice(0, 8);

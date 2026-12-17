@@ -117,7 +117,7 @@ function useCopy(notify) {
     catch { notify.error('Could not copy to clipboard'); }
   };
   return (label, text) => ({
-    role: 'button', tabIndex: 0, className: 'fish-copy', 'aria-description': 'Copy ' + label,
+    role: 'button', tabIndex: 0, className: 'fish-copy', 'data-copy-target': true, 'aria-description': 'Copy ' + label,
     onPointerDown(e) {
       press.current = e.button === 0 && e.isPrimary ? { x: e.clientX, y: e.clientY, start: e.timeStamp } : null;
     },
@@ -184,19 +184,20 @@ function LearningResult({ result, input, complete }) {
   const word = result.kind === 'word';
   const vocabulary = word || result.kind === 'phrase';
   const row = (label, text) => text && h('div', null, h('span', copy(label, text),
-    h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value' }, text)));
+    h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value', 'data-copy-value': true }, text)));
   const mnemonic = displayMnemonic(result);
   const examples = vocabulary && copy('examples', result.examples.join('\n'));
   return h('article', { className: 'fish-lesson', 'aria-label': 'Learning result' }, holder,
+    h('div', { ref: copyHighlight.attachCopyHighlight, className: 'fish-highlight', 'aria-hidden': true }),
     h('h2', null, result.headword),
     result.kind !== 'sentence' && h('div', { className: 'fish-tools' },
       readPartsOfSpeech(result.kind, result.partsOfSpeech).map(part =>
         h('span', { key: part, className: 'fish-pos' },
           h('span', { ...copy('part of speech', part), 'aria-label': partNames[part] },
-            h('span', { className: 'fish-value' }, part)))),
+            h('span', { className: 'fish-value', 'data-copy-value': true }, part)))),
       complete && learning && h(speech ? HostedSpeech : DeviceSpeech, {
         text: vocabulary ? result.headword : result.suggestion, notify }),
-      result.ipa && h('span', copy('IPA', result.ipa), h('span', { className: 'fish-value' }, result.ipa))),
+      result.ipa && h('span', copy('IPA', result.ipa), h('span', { className: 'fish-value', 'data-copy-value': true }, result.ipa))),
     !/\p{Script=Han}/u.test(input) && row('Original', input),
     row('Corrected', result.correction ?? 'No correction needed.'),
     row('Suggestion', result.suggestion), row('Casual', result.casual),
@@ -205,15 +206,15 @@ function LearningResult({ result, input, complete }) {
     mnemonic && h('div', { 'aria-label': 'Mnemonic' },
       h('span', copy('mnemonic', mnemonic.text),
         h('span', { className: 'fish-label' }, 'Mnemonic: '),
-        h('span', { className: 'fish-value' },
+        h('span', { className: 'fish-value', 'data-copy-value': true },
           mnemonic.prefix,
           mnemonic.parts.map(({ chunk, meaning }, index) => h(React.Fragment, { key: index },
             index > 0 && ' + ', h('strong', null, chunk), '\u00a0(' + meaning + ')')),
           mnemonic.suffix))),
-    vocabulary && result.examples.length > 0 && h('section', { 'aria-label': 'Examples', className: 'fish-examples' },
+    vocabulary && result.examples.length > 0 && h('section', { 'aria-label': 'Examples', className: 'fish-examples', 'data-copy-group': true },
       h('span', examples, h('span', { className: 'fish-label' }, 'Examples')),
       h('ul', null, result.examples.map((text, index) => h('li', { key: index },
-        h('span', { ...examples, tabIndex: -1 }, h('span', { className: 'fish-value' }, text)))))),
+        h('span', { ...examples, tabIndex: -1 }, h('span', { className: 'fish-value', 'data-copy-value': true }, text)))))),
     complete && h(Button, { 'aria-expanded': revealed, 'aria-controls': 'fish-meaning', onClick: () => set({ revealed: !revealed }) },
       revealed ? 'Hide Chinese' : 'Reveal Chinese'),
     complete && h('div', { id: 'fish-meaning', hidden: !revealed }, revealed && h('section', {

@@ -4,6 +4,7 @@ import { useSetState } from 'react-use';
 import type { LearningResult, LessonPreview } from './learning-result';
 import { displayMnemonic, partNames } from './word-parts';
 import { MemoryGif } from './memory-gif';
+import { attachCopyHighlight } from './copy-highlight';
 import { copyValue, useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
 import { SpeechPlaybackButton } from '../speech/speech-playback-button';
@@ -29,11 +30,12 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
       <span className="font-medium">{label}: </span>
-      <span {...copyValue} className={`${copyValue.className} whitespace-pre-wrap`}>{text}</span>
+      <span {...copyValue} className="whitespace-pre-wrap">{text}</span>
     </span>
   </div>;
   return (
-    <article className="flex flex-col gap-5 text-sm [--copy-shade:0%]" aria-label="Learning result">
+    <article className="relative isolate flex flex-col gap-5 text-sm" aria-label="Learning result">
+      <div ref={attachCopyHighlight} aria-hidden="true" className="pointer-events-none absolute inset-0 z-1 overflow-clip opacity-0" />
       {holder}
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>

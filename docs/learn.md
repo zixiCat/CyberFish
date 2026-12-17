@@ -62,6 +62,9 @@ Each new lookup requests fresh text. Reading a snapshot leaves the saved
 data and the separate GIF cache intact. Older word parts, origin notes and
 memory cues are combined once, without adding recall or comparison sections.
 GIF prompts keep using the independent `scene` field.
+Hover or tab between fields to move a single highlight over the values.
+It follows wrapped lines, moves across fields in 220 ms like Global Search,
+and switches instantly with reduced motion enabled.
 Click a field or focus it and press Enter or Space to copy its value. The IPA
 and audio control are independent. Copying a mnemonic includes its glosses,
 sense and any inline notes. Words and phrases show Examples. Clicking the heading or any

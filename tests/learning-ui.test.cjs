@@ -11,7 +11,6 @@ const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.p
 const plain = node => typeof node === 'string' ? node : Array.isArray(node)
   ? node.map(plain).join('') : node?.props ? plain(node.props.children) : '';
 const load = (code, context) => { const module = { exports: {} }; vm.runInNewContext(code, { module, exports: module.exports, ...context }); return module.exports; };
-const motionSettings = load(compiled('../../components/animation/motion-settings.ts'), {});
 const partsModule = load(compiled('word-parts.ts'), {
   require: require('node:module').createRequire(require.resolve('../apps/web/src/app/features/learn/word-parts.ts')),
 });
@@ -26,18 +25,11 @@ function resultFixture(result = word(), options = {}) {
   result = readLearningResult(JSON.stringify(result));
   assert.ok(result);
   let state = { revealed: false }, copied, spoken;
-  const feedback = [], writes = [], fades = [];
+  const feedback = [], writes = [];
   const selection = { isCollapsed: true };
   const copyHook = load(compiled('use-result-copy.ts'), {
-    window: { getSelection: () => selection, matchMedia: query => {
-      assert.equal(query, '(prefers-reduced-motion: reduce)');
-      return { matches: options.reduced };
-    } },
+    window: { getSelection: () => selection },
     require: name => {
-      if (name === 'motion/react') return { animate: (target, style, transition) => {
-        fades.push({ target, shade: style['--copy-shade'], duration: transition.duration });
-      } };
-      if (name.endsWith('/motion-settings')) return motionSettings;
       assert.equal(name, 'react'); return { useRef: current => ({ current }) };
     },
   });
@@ -49,6 +41,7 @@ function resultFixture(result = word(), options = {}) {
       if (name === 'react-use') return { useSetState: () => [state, update => { state = { ...state, ...update }; }] };
       if (name === 'antd') return { Button: 'Button', message: { useMessage: () => [{ success() { feedback.push('success'); }, error() { feedback.push('error'); } }, null] } };
       if (name === './word-parts') return partsModule;
+      if (name === './copy-highlight') return { attachCopyHighlight: 'highlight' };
       if (name === './use-result-copy') return copyHook;
       if (name.endsWith('/use-speech-playback')) return { useSpeechPlayback: (_id, _error, preload) => {
         options.onPreload?.(preload);
@@ -60,58 +53,31 @@ function resultFixture(result = word(), options = {}) {
     },
   });
   const render = () => component.LearnResult({ result, entryId: 'entry-one', input: 'reinforce' });
-  return { render, copied: () => copied, spoken: () => spoken, feedback, writes, selection, fades };
+  return { render, copied: () => copied, spoken: () => spoken, feedback, writes, selection };
 }
 
-test('only the copied value lights up, with independent pointer and keyboard focus and instant reduced motion', async () => {
-  const options = { reduced: false };
-  const f = resultFixture(word(), options), tree = f.render();
+test('a single decorative layer targets only copied values', async () => {
+  const f = resultFixture(), tree = f.render();
+  const layers = nodes(tree).filter(node => node.props?.ref === 'highlight');
+  assert.equal(layers.length, 1);
+  assert.equal(layers[0].props['aria-hidden'], 'true');
+  assert.match(layers[0].props.className, /pointer-events-none/);
   const target = copyTarget(tree, 'suggestion').props;
-  const currentTarget = { closest: () => null, matches: selector => selector === focus, querySelector: () => null };
-  let focus = '';
-  const event = { currentTarget, pointerType: 'mouse' };
-  target.onPointerEnter({ ...event, pointerType: 'touch' });
-  target.onFocus(event);
-  assert.equal(f.fades.length, 0);
-  target.onPointerEnter(event);
-  assert.equal(f.fades[0].target, currentTarget);
-  assert.equal(f.fades[0].duration, motionSettings.HOVER_ENTER_TRANSITION.duration);
-  focus = ':focus-visible';
-  target.onPointerLeave(event);
-  assert.equal(f.fades.length, 1, 'leaving with keyboard focus retains the background');
-  focus = '';
-  target.onBlur(event);
-  assert.equal(f.fades[1].duration, motionSettings.HOVER_EXIT_TRANSITION.duration);
-  assert.notEqual(f.fades[0].shade, f.fades[1].shade);
-  options.reduced = true;
-  focus = ':focus-visible';
-  target.onFocus(event);
-  focus = ':hover';
-  target.onBlur(event);
-  assert.equal(f.fades.length, 3);
-  target.onPointerLeave(event);
-  assert.deepEqual(f.fades.slice(2).map(x => x.duration), [0, 0]);
-  assert.deepEqual(f.fades.slice(2).map(x => x.shade), f.fades.slice(0, 2).map(x => x.shade));
-  assert.equal(f.writes.length, 0);
+  assert.equal(target['data-copy-target'], true);
   await target.onClick(click);
-  const highlighted = nodes(copyTarget(tree, 'suggestion')).filter(n => n.props?.style?.backgroundColor);
+  const highlighted = nodes(copyTarget(tree, 'suggestion')).filter(n => n.props?.['data-copy-value']);
   assert.deepEqual(highlighted.map(n => n.props.children), [f.copied()]);
-  assert.equal(nodes(tree).find(n => n.type === 'SpeechPlaybackButton').props.onPointerEnter, undefined);
+  assert.equal(nodes(tree).find(n => n.type === 'SpeechPlaybackButton').props['data-copy-target'], undefined);
 });
 
-test('hovering a single example or its heading highlights the entire copied list together', async () => {
+test('each example and the heading share the list of highlighted copy values', async () => {
   const f = resultFixture({ ...word(), examples: ['First.', 'Second.'] }), tree = f.render();
   const section = nodes(tree).find(n => n.props?.['data-copy-group']);
   const items = nodes(section).filter(n => n.props?.['aria-description'] === 'Copy examples');
   assert.equal(items.length, 3);
-  const group = { querySelector: () => null };
-  const currentTarget = { closest: selector => selector === '[data-copy-group]' ? group : null };
-  for (const item of items) {
-    item.props.onPointerEnter({ currentTarget, pointerType: 'mouse' });
-    assert.equal(f.fades.at(-1).target, group);
-  }
+  assert.ok(items.every(item => item.props['data-copy-target']));
   await items[1].props.onClick(click);
-  const values = nodes(section).filter(n => n.props?.style?.backgroundColor).map(n => n.props.children);
+  const values = nodes(section).filter(n => n.props?.['data-copy-value']).map(n => n.props.children);
   assert.equal(values.join('\n'), f.copied());
 });
 
@@ -252,7 +218,7 @@ test('one compact mnemonic follows explanation directly and removed sections sta
       if (!legacy) { delete result.remember; delete result.contrast; }
       const fixture = resultFixture(result), tree = fixture.render();
       assert.doesNotMatch(JSON.stringify(tree), /How to remember|recall|contrast|Old comparison|Formation:|border-t/i);
-      const rows = tree.props.children.find(child => child?.type === 'div').props.children.flat().filter(Boolean);
+      const rows = tree.props.children.find(child => child?.props?.children?.[0]?.type === 'h2').props.children.flat().filter(Boolean);
       const labels = rows.map(row => nodes(row).find(node => node.props?.['aria-description'])?.props['aria-description']);
       const isWord = source.kind === 'word';
       assert.deepEqual(Array.from(labels.slice(isWord ? -3 : -2)), isWord
@@ -331,7 +297,7 @@ test('one highlight and copy action cover distinct saved clues, repeated clues a
     const targets = nodes(tree).filter(node => node.props?.['aria-description'] === 'Copy mnemonic');
     assert.equal(targets.length, 1);
     const target = targets[0];
-    const highlighted = nodes(target).filter(n => n.props?.style?.backgroundColor);
+    const highlighted = nodes(target).filter(n => n.props?.['data-copy-value']);
     assert.equal(highlighted.length, 1);
     assert.equal(plain(highlighted[0]).replaceAll('\u00a0', ' '), expected);
     assert.equal(plain(target).replaceAll('\u00a0', ' '), 'Mnemonic: ' + expected);
@@ -482,7 +448,7 @@ test('grammar labels expand accessibly and copy separately from pronunciation an
     const labels = nodes(tree).filter(node => node.props?.['aria-description'] === 'Copy part of speech');
     assert.deepEqual(labels.map(node => [plain(node), node.props['aria-label']]), expected);
     for (const label of labels) {
-      const highlighted = nodes(label).filter(node => node.props?.style?.backgroundColor);
+      const highlighted = nodes(label).filter(node => node.props?.['data-copy-value']);
       assert.deepEqual(highlighted.map(plain), [plain(label)]);
       await label.props.onClick(click);
       assert.equal(fixture.copied(), plain(label));

@@ -8,7 +8,7 @@ const client = readFileSync(new URL('../client/learning.js', import.meta.url), '
 test('sentence lessons omit speech for both providers while completed vocabulary retains it', () => {
   for (const speech of [true, false]) {
     const render = runInNewContext(client + '\nLearningResult', {
-      ...grammar, useCapabilities: () => ({ learning: true, speech }),
+      ...grammar, copyHighlight: {}, useCapabilities: () => ({ learning: true, speech }),
       React: { useRef: () => ({}) }, useSetState: initial => [initial],
       messageApi: { useMessage: () => [{}] }, Button: 'Button', HostedSpeech: 'HostedSpeech',
       displayMnemonic: () => null, h: (type, props, ...children) => ({ type, props, children }),
@@ -31,7 +31,7 @@ test('the hosted lesson copies a single inline mnemonic for current and saved re
     readFileSync(new URL('../worker/' + name + '.js', import.meta.url), 'utf8')).join('\n');
   const writes = [];
   const { render, parse } = runInNewContext(helpers + '\n' + client + '\n({render: LearningResult, parse: parseLesson})', {
-    ...grammar, useCapabilities: () => ({ learning: false }), Button: 'Button',
+    ...grammar, copyHighlight: {}, useCapabilities: () => ({ learning: false }), Button: 'Button',
     React: { useRef: () => ({}) }, useSetState: initial => [initial],
     messageApi: { useMessage: () => [{ success() {} }] },
     navigator: { clipboard: { writeText: text => writes.push(text) } },

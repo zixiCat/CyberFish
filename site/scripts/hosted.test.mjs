@@ -19,7 +19,7 @@ const main = page.text.match(/src="(main\.[a-f0-9]+\.js)"/)[1];
 const client = (await call(main)).text;
 assert.equal(await (await production.fetch(new Request(new URL(main, origin)), {})).text(), client);
 const css = (await call(page.text.match(/href="(main\.[a-f0-9]+\.css)"/)[1])).text;
-assert(css.includes('prefers-reduced-motion:reduce') && css.includes('fish-copy:focus-visible') && css.includes('white-space:nowrap'));
+assert(client.includes('prefers-reduced-motion: reduce') && client.includes('copyHighlight.attachCopyHighlight') && css.includes('fish-copy:focus-visible') && css.includes('white-space:nowrap'));
 assert.equal((await production.fetch(new Request(new URL('/api/commands/stream', origin)), {})).status, 401);
 new Script(client);
 assert.doesNotMatch(client, /Memory note|Practice notebook|Saved practice items|cyberfish-practice-v1|Open Settings|fish-brand|Notes and built-in commands/);

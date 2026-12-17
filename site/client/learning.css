@@ -12,10 +12,9 @@
 .fish-examples li+li{margin-top:5px}
 .fish-copy{cursor:pointer;user-select:text;border-radius:3px}
 .fish-copy:focus-visible{outline:2px solid var(--app-color-primary);outline-offset:2px}
-.fish-value{--shade:transparent;white-space:pre-wrap;box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;background-color:var(--shade);box-shadow:0 0 0 2px var(--shade);transition:background-color .18s ease-out,box-shadow .18s ease-out}
-.fish-copy:focus-visible .fish-value,.fish-examples:has(.fish-copy:focus-visible) .fish-value{--shade:color-mix(in srgb,currentColor 14%,transparent);transition-duration:.14s}
-@media(hover:hover){.fish-copy:hover .fish-value,.fish-examples:has(.fish-copy:hover) .fish-value{--shade:color-mix(in srgb,currentColor 14%,transparent);transition-duration:.14s}}
-@media(prefers-reduced-motion:reduce){.fish-lesson .fish-value{transition:none!important}}
+.fish-lesson{position:relative;isolation:isolate}
+.fish-highlight{position:absolute;inset:0;pointer-events:none;overflow:clip;opacity:0;z-index:1}
+.fish-value{white-space:pre-wrap}
 @media(max-width:650px){.fish-lesson-body,.fish-intro p{padding:15px}.fish-lesson{font-size:14px}}
 
 .fish-gif{display:flex;flex-direction:column;gap:10px;width:100%;max-width:260px;box-sizing:border-box;margin:0;padding:10px;border:1px solid var(--app-border);border-radius:8px}
