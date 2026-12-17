@@ -185,8 +185,7 @@ function LearningResult({ result, input, complete }) {
   const vocabulary = word || result.kind === 'phrase';
   const row = (label, text) => text && h('div', null, h('span', copy(label, text),
     h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value' }, text)));
-  const parts = displayWordParts(result);
-  const label = parts?.kind === 'mnemonic' ? 'Mnemonic' : 'Etymology';
+  const mnemonic = displayMnemonic(result);
   const examples = vocabulary && copy('examples', result.examples.join('\n'));
   return h('article', { className: 'fish-lesson', 'aria-label': 'Learning result' }, holder,
     h('h2', null, result.headword),
@@ -203,14 +202,14 @@ function LearningResult({ result, input, complete }) {
     row('Suggestion', result.suggestion), row('Casual', result.casual),
     result.similar.length > 0 && row('Similar', result.similar.join(' · ')),
     row('Simple', result.simple), row('Explanation', result.explanation),
-    word && parts && h('div', { 'aria-label': label },
-      h('span', copy(label.toLowerCase(), partsText(parts)),
-        h('span', { className: 'fish-label' }, label + ': '),
+    mnemonic && h('div', { 'aria-label': 'Mnemonic' },
+      h('span', copy('mnemonic', mnemonic.text),
+        h('span', { className: 'fish-label' }, 'Mnemonic: '),
         h('span', { className: 'fish-value' },
-          parts.kind === 'guide' ? 'Root guide · ' : '',
-          parts.parts.map(({ chunk, meaning }, index) => h(React.Fragment, { key: index },
+          mnemonic.prefix,
+          mnemonic.parts.map(({ chunk, meaning }, index) => h(React.Fragment, { key: index },
             index > 0 && ' + ', h('strong', null, chunk), '\u00a0(' + meaning + ')')),
-          parts.sense && ' → ' + parts.sense, parts.origin && ' — ' + parts.origin))),
+          mnemonic.suffix))),
     vocabulary && result.examples.length > 0 && h('section', { 'aria-label': 'Examples', className: 'fish-examples' },
       h('span', examples, h('span', { className: 'fish-label' }, 'Examples')),
       h('ul', null, result.examples.map((text, index) => h('li', { key: index },

@@ -1,9 +1,3 @@
-function partsText(parts) {
-  const prefix = parts.kind === 'guide' ? 'Root guide · ' : parts.kind === 'mnemonic' ? 'Mnemonic: ' : '';
-  return prefix + parts.parts.map(part => part.chunk + ' (' + part.meaning + ')').join(' + ') +
-    (parts.sense ? ' → ' + parts.sense : '') + (parts.origin ? '\n' + parts.origin : '');
-}
-
 function parseLesson(raw, input) {
   const source = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
   const field = text => {
@@ -24,7 +18,7 @@ function parseLesson(raw, input) {
     correction: source.correction ? field(source.correction) : null,
     suggestion: field(source.suggestion), casual: field(source.casual), similar: list(source.similar, 5),
     simple: field(source.simple), explanation: field(source.explanation),
-    wordParts: kind === 'word' ? readWordParts(source.wordParts, headword, source.simple) : null,
+    mnemonic: readMnemonic(source),
     scene: field(source.scene || source.simple),
     examples: vocabulary ? list(source.examples, 4) : [],
   };

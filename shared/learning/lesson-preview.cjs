@@ -1,5 +1,5 @@
 const { readPartsOfSpeech } = require('./parts-of-speech.cjs');
-const { readWordParts } = require('./word-parts.cjs');
+const { readMnemonic } = require('./word-parts.cjs');
 
 // Accept cumulative provider text. Scan each new character once, keeping only
 // completed top-level properties and the current display string/list. Never
@@ -37,7 +37,7 @@ function createLessonPreview(input, publish, secrets = []) {
     const live = { ...fields };
     // Only finish an open string or a flat list of strings for display.
     // Incomplete escapes, property names and nested objects wait for more data.
-    if (depth && depth <= 2 && /^"(kind|headword|ipa|correction|suggestion|casual|similar|simple|explanation|examples|wordParts)"\s*:/.test(current)) {
+    if (depth && depth <= 2 && /^"(kind|headword|ipa|correction|suggestion|casual|similar|simple|explanation|examples)"\s*:/.test(current)) {
       try {
         const suffix = (quoted ? '"' : '') + (depth === 2 ? ']' : '');
         Object.assign(live, JSON.parse('{' + current + suffix + '}'));
@@ -55,7 +55,9 @@ function createLessonPreview(input, publish, secrets = []) {
       correction: live.correction === null || correction.toLowerCase() === input.toLowerCase() ? null : correction,
       suggestion: english(live.suggestion), casual: english(live.casual),
       similar: list(live.similar, 5), simple: english(live.simple), explanation: english(live.explanation),
-      wordParts: word && Object.hasOwn(live, 'wordParts') ? readWordParts(live.wordParts, headword, live.simple) : null,
+      // Never stream a partial cue or an unfinished breakdown.
+      mnemonic: !depth || ['mnemonic', 'wordParts', 'etymology'].some(key => Object.hasOwn(fields, key))
+        ? readMnemonic(fields) : null,
       examples: word || kind === 'phrase' ? list(live.examples, 4) : [],
     };
     const snapshot = JSON.stringify(preview);

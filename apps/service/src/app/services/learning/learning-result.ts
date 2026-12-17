@@ -1,7 +1,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { partNames, readPartsOfSpeech } from '../../../../../../shared/learning/parts-of-speech.cjs';
 import { Value } from '@sinclair/typebox/value';
-import { readWordParts, wordPartsSchema } from './word-parts';
+import { normalizeMnemonic, wordPartsSchema } from './word-parts';
 
 const text = Type.String({ minLength: 1, maxLength: 4000 });
 const optionalText = Type.Union([text, Type.Null()]);
@@ -12,9 +12,10 @@ export const learningResultSchema = Type.Object({
     { maxItems: 3, uniqueItems: true })),
   headword: text, ipa: optionalText, correction: optionalText,
   suggestion: text, casual: text, similar: Type.Array(text, { maxItems: 5 }),
-  simple: text, explanation: text, wordParts: Type.Union([wordPartsSchema, Type.Null()]),
+  simple: text, explanation: text,
+  mnemonic: Type.Union([wordPartsSchema, Type.String({ minLength: 1, maxLength: 500 }), Type.Null()]),
   // Earlier saved results may include these hidden fields.
-  mnemonic: Type.Optional(text), remember: Type.Optional(rememberSchema), contrast: Type.Optional(text),
+  remember: Type.Optional(rememberSchema), contrast: Type.Optional(text),
   examples: Type.Array(text, { maxItems: 4 }), scene: text,
   chinese: Type.Object({ meaning: text, explanation: text }, { additionalProperties: false }),
 }, { additionalProperties: false });
@@ -28,7 +29,7 @@ export function parseLearningResult(output: string, input: string): LearningResu
     const raw = result as Record<string, unknown>;
     // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
     raw.partsOfSpeech = readPartsOfSpeech(raw.kind, raw.partsOfSpeech);
-    raw.wordParts = raw.kind === 'word' ? readWordParts(raw.wordParts, result.headword, raw.simple) : null;
+    normalizeMnemonic(raw);
     if (raw.kind !== 'word' && raw.kind !== 'phrase') raw.examples = [];
     if (!Value.Check(rememberSchema, raw.remember)) delete raw.remember;
   }
@@ -39,7 +40,7 @@ export function parseLearningResult(output: string, input: string): LearningResu
   const { chinese: _chinese, ...english } = result;
   if (/\p{Script=Han}/u.test(JSON.stringify(english))) throw new Error('Learn mixed languages in the English clues. Try again.');
   if (result.correction?.trim().toLowerCase() === input.trim().toLowerCase()) result.correction = null;
-  if (result.kind !== 'word') { result.ipa = null; result.wordParts = null; }
+  if (result.kind !== 'word') result.ipa = null;
   return result;
 }
 
@@ -57,7 +58,8 @@ partsOfSpeech (array of 0-3 labels for the English headword in this lesson),
 ipa (American English IPA in slashes for a word, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
-wordParts (null, or {kind: morphology|origin|guide|mnemonic, parts: [{chunk, meaning}, ...], sense: string}),
+mnemonic (word: {kind: morphology|origin|guide|mnemonic, parts: [{chunk, meaning}, ...], sense: string, cue?: string},
+phrase: one short English memory cue or null, sentence or interpretation: null),
 examples (1-4 practical English uses for a word or phrase, [] for sentence or interpretation),
 scene (one simple visual action that demonstrates the specific meaning of the word or phrase and can loop),
 chinese: {meaning: Simplified Chinese meaning/translation, explanation: Simplified Chinese explanation}.
@@ -76,7 +78,10 @@ and illustrated. Omit unrelated dictionary senses. Distinguish transitive uses (
 from intransitive uses (no direct object). Prefer specific labels over verb. For open in "Open the door"
 use ["transitive verb"], in "The door opened" use ["intransitive verb"], and in "The door is open"
 use ["adjective"]. Use both verb labels if explaining and illustrating both verb patterns.
-Do not invent etymology. Give every word a useful wordParts object for the sense being taught.
+Give one compact mnemonic for the sense being taught. Do not invent etymology.
+Weave useful word origins or word formation into this same clue. Never repeat a breakdown.
+For a word, add an optional vivid cue of at most 12 words only if it helps connect the parts to the meaning.
+Use plain text without labels or Markdown. The app bolds chunks and joins them with glosses.
 Prefer a transparent base with affixes or a compound (morphology). For borrowed words,
 use documented historical components (origin) or a spelling-aligned teaching breakdown
 based on real roots (guide). A guide explains the meaning without implying that English
@@ -96,7 +101,9 @@ This is a memory trick, never an acronym or historical derivation. Keep such tri
 If a split would be forced, use ONE whole-word mnemonic with a concrete image or usage cue instead:
 {"kind":"mnemonic","parts":[{"chunk":"went","meaning":"yesterday I went home"}],"sense":"past of go"}.
 Never infer re- + sign from resign meaning quit. Never write a missing-split disclaimer.
-Use null for phrase, sentence and interpretation. Do not supply a separate mnemonic field.
+For a phrase, use one image or action that captures the whole expression when helpful.
+For example, for "get rid of" picture carrying the last box of clutter out the door.
+Use null for sentence and interpretation.
 Approval is approv- (approve) + -al (act or result), with final e dropped. Do not invent ap + prov.
 Origin examples: reinforce = re- (again) + inforce (strengthen; older enforce), not re- + force
 with the letters in missing, and not a historical claim that in- simply means into here.

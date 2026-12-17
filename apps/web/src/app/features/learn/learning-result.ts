@@ -1,11 +1,11 @@
-import { readPartsOfSpeech, readWordParts, type WordParts } from './word-parts';
+import { readPartsOfSpeech, normalizeMnemonic, type Mnemonic } from './word-parts';
 
 export interface LearningResult {
   kind: 'word' | 'phrase' | 'sentence' | 'interpretation'; headword: string;
   partsOfSpeech: string[];
   ipa: string | null; correction: string | null; suggestion: string; casual: string;
-  similar: string[]; simple: string; explanation: string; wordParts: WordParts | null;
-  mnemonic?: string; examples: string[]; contrast?: string; scene: string;
+  similar: string[]; simple: string; explanation: string; mnemonic: Mnemonic;
+  examples: string[]; contrast?: string; scene: string;
   remember?: string[] | null;
   chinese: { meaning: string; explanation: string };
 }
@@ -19,8 +19,8 @@ function readRows(output: string, preview: boolean) {
   if (!result.headword.trim()) return null;
   if (!['ipa', 'correction'].every(key => result[key] === null || typeof result[key] === 'string')) return null;
   result.partsOfSpeech = readPartsOfSpeech(result.kind, result.partsOfSpeech);
-  result.wordParts = result.kind === 'word' && (!preview || result.wordParts)
-    ? readWordParts(result.wordParts, result.headword, result.simple) : null;
+  if (!preview || result.mnemonic || result.wordParts || result.etymology) normalizeMnemonic(result);
+  else result.mnemonic = null;
   if (result.kind !== 'word' && result.kind !== 'phrase') result.examples = [];
   if (!['similar', 'examples'].every(key => Array.isArray(result[key]) &&
     result[key].every((value: unknown) => typeof value === 'string'))) return null;

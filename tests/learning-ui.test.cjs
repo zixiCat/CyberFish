@@ -8,7 +8,10 @@ const compiled = name => transformSync(readFileSync(require.resolve('../apps/web
 const resultCode = compiled('learn-result.tsx');
 const hookCode = compiled('use-memory-gif.ts');
 const nodes = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...[tree.props?.children].flat(Infinity).flatMap(nodes)];
+const plain = node => typeof node === 'string' ? node : Array.isArray(node)
+  ? node.map(plain).join('') : node?.props ? plain(node.props.children) : '';
 const load = (code, context) => { const module = { exports: {} }; vm.runInNewContext(code, { module, exports: module.exports, ...context }); return module.exports; };
+const motionSettings = load(compiled('../../components/animation/motion-settings.ts'), {});
 const partsModule = load(compiled('word-parts.ts'), {
   require: require('node:module').createRequire(require.resolve('../apps/web/src/app/features/learn/word-parts.ts')),
 });
@@ -23,11 +26,20 @@ function resultFixture(result = word(), options = {}) {
   result = readLearningResult(JSON.stringify(result));
   assert.ok(result);
   let state = { revealed: false }, copied, spoken;
-  const feedback = [], writes = [];
+  const feedback = [], writes = [], fades = [];
   const selection = { isCollapsed: true };
   const copyHook = load(compiled('use-result-copy.ts'), {
-    window: { getSelection: () => selection },
-    require: name => { assert.equal(name, 'react'); return { useRef: current => ({ current }) }; },
+    window: { getSelection: () => selection, matchMedia: query => {
+      assert.equal(query, '(prefers-reduced-motion: reduce)');
+      return { matches: options.reduced };
+    } },
+    require: name => {
+      if (name === 'motion/react') return { animate: (target, style, transition) => {
+        fades.push({ target, shade: style['--copy-shade'], duration: transition.duration });
+      } };
+      if (name.endsWith('/motion-settings')) return motionSettings;
+      assert.equal(name, 'react'); return { useRef: current => ({ current }) };
+    },
   });
   const component = load(resultCode, {
     navigator: { clipboard: { writeText: async text => { if (options.denied) throw Error('Denied'); writes.push(text); copied = text; } } },
@@ -48,8 +60,60 @@ function resultFixture(result = word(), options = {}) {
     },
   });
   const render = () => component.LearnResult({ result, entryId: 'entry-one', input: 'reinforce' });
-  return { render, copied: () => copied, spoken: () => spoken, feedback, writes, selection };
+  return { render, copied: () => copied, spoken: () => spoken, feedback, writes, selection, fades };
 }
+
+test('only the copied value lights up, with independent pointer and keyboard focus and instant reduced motion', async () => {
+  const options = { reduced: false };
+  const f = resultFixture(word(), options), tree = f.render();
+  const target = copyTarget(tree, 'suggestion').props;
+  const currentTarget = { closest: () => null, matches: selector => selector === focus, querySelector: () => null };
+  let focus = '';
+  const event = { currentTarget, pointerType: 'mouse' };
+  target.onPointerEnter({ ...event, pointerType: 'touch' });
+  target.onFocus(event);
+  assert.equal(f.fades.length, 0);
+  target.onPointerEnter(event);
+  assert.equal(f.fades[0].target, currentTarget);
+  assert.equal(f.fades[0].duration, motionSettings.HOVER_ENTER_TRANSITION.duration);
+  focus = ':focus-visible';
+  target.onPointerLeave(event);
+  assert.equal(f.fades.length, 1, 'leaving with keyboard focus retains the background');
+  focus = '';
+  target.onBlur(event);
+  assert.equal(f.fades[1].duration, motionSettings.HOVER_EXIT_TRANSITION.duration);
+  assert.notEqual(f.fades[0].shade, f.fades[1].shade);
+  options.reduced = true;
+  focus = ':focus-visible';
+  target.onFocus(event);
+  focus = ':hover';
+  target.onBlur(event);
+  assert.equal(f.fades.length, 3);
+  target.onPointerLeave(event);
+  assert.deepEqual(f.fades.slice(2).map(x => x.duration), [0, 0]);
+  assert.deepEqual(f.fades.slice(2).map(x => x.shade), f.fades.slice(0, 2).map(x => x.shade));
+  assert.equal(f.writes.length, 0);
+  await target.onClick(click);
+  const highlighted = nodes(copyTarget(tree, 'suggestion')).filter(n => n.props?.style?.backgroundColor);
+  assert.deepEqual(highlighted.map(n => n.props.children), [f.copied()]);
+  assert.equal(nodes(tree).find(n => n.type === 'SpeechPlaybackButton').props.onPointerEnter, undefined);
+});
+
+test('hovering a single example or its heading highlights the entire copied list together', async () => {
+  const f = resultFixture({ ...word(), examples: ['First.', 'Second.'] }), tree = f.render();
+  const section = nodes(tree).find(n => n.props?.['data-copy-group']);
+  const items = nodes(section).filter(n => n.props?.['aria-description'] === 'Copy examples');
+  assert.equal(items.length, 3);
+  const group = { querySelector: () => null };
+  const currentTarget = { closest: selector => selector === '[data-copy-group]' ? group : null };
+  for (const item of items) {
+    item.props.onPointerEnter({ currentTarget, pointerType: 'mouse' });
+    assert.equal(f.fades.at(-1).target, group);
+  }
+  await items[1].props.onClick(click);
+  const values = nodes(section).filter(n => n.props?.style?.backgroundColor).map(n => n.props.children);
+  assert.equal(values.join('\n'), f.copied());
+});
 
 test('Chinese text is absent initially, reveals accessibly, hides again, and a new result starts concealed', async () => {
   const f = resultFixture();
@@ -131,31 +195,31 @@ test('word chunks render bold with separate short glosses and plus signs; exampl
   for (const headword of ['reinforce', 'monopoly']) {
     const result = { ...word(headword), examples: ['First practical example.', 'A longer second example that should wrap on a narrow window.'] };
     const fixture = resultFixture(result), tree = fixture.render();
-    const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Etymology');
+    const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Mnemonic');
     assert.deepEqual(nodes(parts).filter(node => node.type === 'strong').map(node => node.props.children), result.wordParts.parts.map(part => part.chunk));
     assert.equal(nodes(parts).filter(node => node.type === 'span' && node.props.children === '+').length, 1);
     for (const part of result.wordParts.parts) assert.ok(JSON.stringify(parts).includes(part.meaning));
     assert.ok(!JSON.stringify(tree).includes('Memory association'));
-    assert.ok(!JSON.stringify(tree).includes(result.mnemonic));
+    assert.equal(copyTarget(tree, 'etymology'), undefined);
     assert.ok(!JSON.stringify(tree).includes('not a claim about word origins'));
     assert.equal(nodes(tree).find(node => node.type === 'MemoryGif').props.word, headword);
     const examples = nodes(tree).find(node => node.props?.['aria-label'] === 'Examples');
     assert.equal(nodes(examples).find(node => node.type === 'h3').props.children.props.children, 'Examples');
-    assert.deepEqual(nodes(examples).filter(node => node.type === 'li').map(node => node.props.children.props.children), result.examples);
+    assert.deepEqual(nodes(examples).filter(node => node.type === 'li').map(plain), result.examples);
     assert.equal(nodes(examples).filter(node => node.type === 'ul').length, 1);
     await copyTarget(tree, 'examples').props.onClick(click);
     assert.equal(fixture.copied(), result.examples.join('\n'));
-    await copyTarget(tree, 'etymology').props.onClick(click);
-    assert.equal(fixture.copied(), result.wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + '));
+    await copyTarget(tree, 'mnemonic').props.onClick(click);
+    assert.equal(fixture.copied(), plain(parts).replaceAll('\u00a0', ' ').slice('Mnemonic: '.length));
   }
 });
 
 test('non-word results omit the entire examples list and copy action even with saved examples', async () => {
   for (const kind of ['sentence', 'interpretation']) {
     for (const examples of [undefined, [], ['Stale example one.', 'Stale example two.']]) {
-      const result = { ...sentence(), kind, examples };
+      const result = { ...sentence(), kind, examples, mnemonic: 'Stale cue', etymology: 'Old origin' };
       const fixture = resultFixture(result), tree = fixture.render();
-      assert.doesNotMatch(JSON.stringify(tree), /examples|stale example/i);
+      assert.doesNotMatch(JSON.stringify(tree), /examples|stale example|mnemonic|etymology/i);
       assert.equal(nodes(tree).some(node => ['ul', 'li'].includes(node.type)), false);
       await copyTarget(tree, 'explanation').props.onClick(click);
       assert.equal(fixture.copied(), result.explanation);
@@ -178,7 +242,7 @@ test('legacy prose and absent parts never become guessed chunks or a memory-asso
   assert.ok(copyTarget(resultFixture(memoryAid).render(), 'mnemonic'));
 });
 
-test('compact etymology follows explanation directly and removed sections stay absent for new and saved results', async () => {
+test('one compact mnemonic follows explanation directly and removed sections stay absent for new and saved results', async () => {
   const correction = { ...word('correction'), wordParts: { kind: 'morphology', parts: [
     { chunk: 'correct', meaning: 'make right' }, { chunk: 'ion', meaning: 'action or result' },
   ] } };
@@ -192,15 +256,15 @@ test('compact etymology follows explanation directly and removed sections stay a
       const labels = rows.map(row => nodes(row).find(node => node.props?.['aria-description'])?.props['aria-description']);
       const isWord = source.kind === 'word';
       assert.deepEqual(Array.from(labels.slice(isWord ? -3 : -2)), isWord
-        ? ['Copy explanation', 'Copy etymology', 'Copy examples']
+        ? ['Copy explanation', 'Copy mnemonic', 'Copy examples']
         : ['Copy simple', 'Copy explanation']);
       if (!isWord) continue;
-      const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Etymology');
-      const inline = copyTarget(parts, 'etymology');
+      const parts = nodes(tree).find(node => node.props?.['aria-label'] === 'Mnemonic');
+      const inline = copyTarget(parts, 'mnemonic');
       assert.equal(inline.type, 'span');
-      assert.equal(inline.props.children[0].props.children, 'Etymology: ');
+      assert.equal(inline.props.children[0].props.children, 'Mnemonic: ');
       assert.deepEqual(nodes(parts).filter(node => node.type === 'strong').map(node => node.props.children), ['correct', 'ion']);
-      await copyTarget(tree, 'etymology').props.onClick(click);
+      await copyTarget(tree, 'mnemonic').props.onClick(click);
       assert.equal(fixture.copied(), 'correct (make right) + ion (action or result)');
     }
   }
@@ -209,14 +273,12 @@ test('compact etymology follows explanation directly and removed sections stay a
 test('hypothetical renders one labeled inline guide and copies the meaning with the bold parts', async () => {
   const fixture = resultFixture({ ...word('hypothetical'), wordParts: null });
   const tree = fixture.render();
-  const row = copyTarget(tree, 'etymology');
+  const row = copyTarget(tree, 'mnemonic');
   assert.equal(row.type, 'span');
   assert.deepEqual(nodes(row).filter(n => n.type === 'strong').map(n => n.props.children), ['hypo-', '-thet-', '-ical']);
   assert.equal(nodes(row).filter(n => n.props?.children === '+').length, 2);
-  const plain = node => typeof node === 'string' ? node : Array.isArray(node)
-    ? node.map(plain).join('') : node?.props ? plain(node.props.children) : '';
-  const expected = 'Root guide · hypo- (under) + -thet- (put/place) + -ical (relating to) → based on a supposition';
-  assert.equal(plain(row).replaceAll('\u00a0', ' '), 'Etymology: ' + expected);
+  const expected = 'hypo- (under) + -thet- (put/place) + -ical (relating to) → based on a supposition';
+  assert.equal(plain(row).replaceAll('\u00a0', ' '), 'Mnemonic: ' + expected);
   await row.props.onClick(click);
   assert.equal(fixture.copied(), expected);
   assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
@@ -235,7 +297,7 @@ test('nonce shows one compact, copyable mnemonic even in lessons saved without p
   assert.equal(copyTarget(tree, 'etymology'), undefined);
   assert.deepEqual(nodes(row).filter(n => n.type === 'strong').map(n => n.props.children), ['N', 'once']);
   await row.props.onClick(click);
-  assert.equal(fixture.copied(), 'Mnemonic: N (number) + once (one time) → a value used only once');
+  assert.equal(fixture.copied(), 'Think N (number) + once (one time) → a value used only once');
   assert.equal(nodes(tree).filter(n => n.type === 'MemoryGif').length, 1);
 });
 
@@ -247,11 +309,38 @@ test('approval gains useful etymology in old results; the GIF is last even after
   assert.ok(!JSON.stringify(tree).includes('arrive → arrival'));
   assert.ok(!JSON.stringify(tree).includes('(origin)'));
   assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
-  await copyTarget(tree, 'etymology').props.onClick(click);
+  await copyTarget(tree, 'mnemonic').props.onClick(click);
   assert.match(fixture.copied(), /Latin approbare/);
   nodes(tree).find(node => node.props?.['aria-controls'] === 'chinese-fixture').props.onClick();
   tree = fixture.render();
   assert.equal(tree.props.children.filter(Boolean).at(-1).type, 'MemoryGif');
+});
+
+test('one highlight and copy action cover distinct saved clues, repeated clues and phrase cues', async () => {
+  const tip = 'Picture a bridge gaining extra braces.';
+  const base = { ...word('qux'), wordParts: null };
+  const phrase = { ...word(), kind: 'phrase', headword: 'take care of', mnemonic: 'Picture filling the cat’s bowl.' };
+  for (const [lesson, expected] of [
+    [{ ...base, etymology: 'Etymology: A saved origin.' }, 'A saved origin.'],
+    [{ ...base, mnemonic: tip, etymology: 'Mnemonic: PICTURE a bridge gaining extra braces!' }, tip],
+    [{ ...base, mnemonic: tip, etymology: 'A saved origin.' }, tip + ' — A saved origin.'],
+    [{ ...word(), mnemonic: tip }, 're- (again) + inforce (strengthen; older enforce) → make something stronger — ' + tip],
+    [phrase, phrase.mnemonic],
+  ]) {
+    const fixture = resultFixture(lesson), tree = fixture.render();
+    const targets = nodes(tree).filter(node => node.props?.['aria-description'] === 'Copy mnemonic');
+    assert.equal(targets.length, 1);
+    const target = targets[0];
+    const highlighted = nodes(target).filter(n => n.props?.style?.backgroundColor);
+    assert.equal(highlighted.length, 1);
+    assert.equal(plain(highlighted[0]).replaceAll('\u00a0', ' '), expected);
+    assert.equal(plain(target).replaceAll('\u00a0', ' '), 'Mnemonic: ' + expected);
+    assert.doesNotMatch(plain(tree), /Etymology|Memory association|How to remember|Contrast/i);
+    await target.props.onClick(click);
+    assert.deepEqual(fixture.writes, [expected]);
+    assert.ok(copyTarget(tree, 'examples'));
+    assert.equal(nodes(tree).filter(node => node.type === 'MemoryGif').length, 1);
+  }
 });
 
 function imageHookFixture() {
@@ -391,10 +480,12 @@ test('grammar labels expand accessibly and copy separately from pronunciation an
     const fixture = resultFixture({ ...word('open'), kind, partsOfSpeech });
     const tree = fixture.render();
     const labels = nodes(tree).filter(node => node.props?.['aria-description'] === 'Copy part of speech');
-    assert.deepEqual(labels.map(({ props }) => [props.children, props['aria-label']]), expected);
-    for (const { props } of labels) {
-      await props.onClick(click);
-      assert.equal(fixture.copied(), props.children);
+    assert.deepEqual(labels.map(node => [plain(node), node.props['aria-label']]), expected);
+    for (const label of labels) {
+      const highlighted = nodes(label).filter(node => node.props?.style?.backgroundColor);
+      assert.deepEqual(highlighted.map(plain), [plain(label)]);
+      await label.props.onClick(click);
+      assert.equal(fixture.copied(), plain(label));
     }
     if (kind === 'word') {
       await copyTarget(tree, 'IPA').props.onClick(click);

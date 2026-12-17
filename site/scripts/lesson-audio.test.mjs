@@ -11,7 +11,7 @@ test('sentence lessons omit speech for both providers while completed vocabulary
       ...grammar, useCapabilities: () => ({ learning: true, speech }),
       React: { useRef: () => ({}) }, useSetState: initial => [initial],
       messageApi: { useMessage: () => [{}] }, Button: 'Button', HostedSpeech: 'HostedSpeech',
-      displayWordParts: () => null, h: (type, props, ...children) => ({ type, props, children }),
+      displayMnemonic: () => null, h: (type, props, ...children) => ({ type, props, children }),
     });
     for (const kind of ['sentence', 'word', 'phrase']) {
       for (const complete of [true, false]) {
@@ -23,5 +23,37 @@ test('sentence lessons omit speech for both providers while completed vocabulary
         assert.equal(player?.props.text, complete && kind !== 'sentence' ? result.headword : undefined);
       }
     }
+  }
+});
+
+test('the hosted lesson copies a single inline mnemonic for current and saved results', () => {
+  const helpers = ['word-parts', 'result'].map(name =>
+    readFileSync(new URL('../worker/' + name + '.js', import.meta.url), 'utf8')).join('\n');
+  const writes = [];
+  const { render, parse } = runInNewContext(helpers + '\n' + client + '\n({render: LearningResult, parse: parseLesson})', {
+    ...grammar, useCapabilities: () => ({ learning: false }), Button: 'Button',
+    React: { useRef: () => ({}) }, useSetState: initial => [initial],
+    messageApi: { useMessage: () => [{ success() {} }] },
+    navigator: { clipboard: { writeText: text => writes.push(text) } },
+    h: (type, props, ...children) => ({ type, props, children }),
+  });
+  const text = node => typeof node === 'string' ? node : Array.isArray(node)
+    ? node.map(text).join('') : node?.children ? text(node.children) : '';
+  const base = { kind: 'word', headword: 'nonce', simple: 'A value used once.', suggestion: 'Use a nonce.',
+    explanation: 'A one-time value.', examples: ['Use a new nonce.'], casual: 'Use it once.', similar: [],
+    chinese: { meaning: 'Hidden', explanation: 'Hidden' } };
+  for (const [data, expected] of [
+    [base, 'Think N (number) + once (one time) → a value used only once'],
+    [{ ...base, headword: 'qux', mnemonic: 'Picture a box.', etymology: 'Picture a box!' }, 'Picture a box.'],
+    [{ ...base, kind: 'phrase', headword: 'take care of', mnemonic: 'Fill the bowl.' }, 'Fill the bowl.'],
+  ]) {
+    const result = parse(JSON.stringify(data), data.headword);
+    const article = render({ result, input: data.headword, complete: true });
+    const rows = article.children.filter(n => n?.props?.['aria-label'] === 'Mnemonic');
+    assert.equal(rows.length, 1);
+    assert.equal(text(rows[0]).replaceAll('\u00a0', ' '), 'Mnemonic: ' + expected);
+    assert.doesNotMatch(text(article), /Etymology|Memory association|How to remember|Contrast/);
+    rows[0].children[0].props.onClick({ detail: 0 });
+    assert.equal(writes.pop(), expected);
   }
 });

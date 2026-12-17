@@ -24,7 +24,7 @@ test('word and sentence results have one English-first contract, real correction
   const result = parseLearningResult(JSON.stringify({ ...sentence(), ipa: '/wrong/', wordParts: 'wrong' }), 'She go to work.');
   assert.equal(result.correction, 'She goes to work.');
   assert.equal(result.ipa, null);
-  assert.equal(result.wordParts, null);
+  assert.equal(result.mnemonic, null);
   assert.match(learningInstructions, /Do not invent etymology/);
   for (const invalid of ['not json', '{}', JSON.stringify({ ...word(), explanation: '\u52a0\u56fa' })]) {
     assert.throws(() => parseLearningResult(invalid, 'reinforce'));
@@ -38,7 +38,7 @@ test('multiword vocabulary keeps its examples and scene across the service and s
     assert.ok(learningInstructions.includes(headword));
     const result = parseLearningResult(JSON.stringify(source), headword);
     assert.equal(result.kind, 'phrase');
-    assert.equal(result.wordParts, null);
+    assert.equal(result.mnemonic, null);
     assert.equal(result.ipa, null);
     assert.deepEqual(readLearningResult(JSON.stringify(result)), result);
     assert.deepEqual(result.examples, source.examples);
@@ -86,16 +86,17 @@ test('verified origin chunks cover reinforce and monopoly completely, even with 
   ]) {
     for (const wordParts of [undefined, null, 'A paragraph naming only some roots.',
       { kind: 'origin', parts: [{ chunk: 're-', meaning: 'again' }, { chunk: 'force', meaning: 'strength' }] }]) {
-      const source = { ...word(headword), wordParts }; delete source.mnemonic;
+      const source = { ...word(headword), wordParts };
       const result = parseLearningResult(JSON.stringify(source), headword);
-      assert.deepEqual(result.wordParts.parts.map(part => [part.chunk, part.meaning]), expected);
-      assert.equal(result.wordParts.parts.map(part => part.chunk.replace(/-/g, '')).join(''), headword);
+      assert.deepEqual(result.mnemonic.parts.map(part => [part.chunk, part.meaning]), expected);
+      assert.equal(result.mnemonic.parts.map(part => part.chunk.replace(/-/g, '')).join(''), headword);
       assert.ok(readLearningResult(JSON.stringify(result)));
       assert.equal(result.scene, source.scene, 'image scene survives without a memory association');
     }
   }
   assert.match(learningInstructions, /spell the ENTIRE headword/);
-  assert.match(learningInstructions, /Do not supply a separate mnemonic field/);
+  assert.match(learningInstructions, /one compact mnemonic/);
+  assert.doesNotMatch(learningInstructions, /wordParts/);
 });
 
 test('hypothetical has a complete teaching guide on fresh and legacy lookups without changing the saved input', () => {
@@ -108,7 +109,7 @@ test('hypothetical has a complete teaching guide on fresh and legacy lookups wit
     const raw = JSON.stringify(source);
     const server = parseLearningResult(raw, source.headword);
     for (const result of [server, readLearningResult(raw), readLearningResult(JSON.stringify(server))]) {
-      assert.deepEqual(result.wordParts, expected);
+      assert.deepEqual(result.mnemonic, expected);
       assert.equal(result.scene, source.scene);
       assert.deepEqual(result.examples, source.examples);
     }
@@ -130,7 +131,7 @@ test('normalize structured glosses, boundary dashes and regular spelling changes
     const raw = JSON.stringify({ ...word(headword), wordParts });
     const server = parseLearningResult(raw, headword);
     for (const result of [server, readLearningResult(raw), readLearningResult(JSON.stringify(server))]) {
-      assert.deepEqual(result.wordParts, {
+      assert.deepEqual(result.mnemonic, {
         kind, sense: 'a short explanation', parts: expected.map((chunk, i) => ({ chunk, meaning: glosses[i] })),
       });
     }
@@ -146,20 +147,20 @@ test('fallback combines only reviewed forms and never makes a split by suffix or
   ]) {
     const raw = JSON.stringify({ ...word(headword), wordParts: null });
     for (const result of [parseLearningResult(raw, headword), readLearningResult(raw)]) {
-      assert.deepEqual(result.wordParts?.parts.map(part => part.chunk) ?? null, expected);
+      assert.deepEqual(result.mnemonic?.parts.map(part => part.chunk) ?? null, expected);
     }
   }
   for (const kind of ['sentence', 'interpretation']) {
     const raw = JSON.stringify({ ...sentence(), kind, headword: 'hypothetical' });
-    assert.equal(parseLearningResult(raw, 'if this happens').wordParts, null);
-    assert.equal(readLearningResult(raw).wordParts, null);
+    assert.equal(parseLearningResult(raw, 'if this happens').mnemonic, null);
+    assert.equal(readLearningResult(raw).mnemonic, null);
   }
 });
 
 test('structured parts require every chunk/gloss and complete spelling; legacy or missing clues keep the result usable', () => {
   const valid = { kind: 'morphology', parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'happy', meaning: 'feeling good' }] };
-  const source = { ...word(), headword: 'unhappy', wordParts: valid }; delete source.mnemonic;
-  assert.deepEqual(parseLearningResult(JSON.stringify(source), 'unhappy').wordParts, valid);
+  const source = { ...word(), headword: 'unhappy', wordParts: valid };
+  assert.deepEqual(parseLearningResult(JSON.stringify(source), 'unhappy').mnemonic, valid);
   for (const wordParts of [undefined, null, 'un means not; happy means feeling good.',
     { ...valid, parts: valid.parts.slice(0, 1) },
     { ...valid, parts: [{ chunk: 'un-', meaning: 'not' }, { chunk: 'hap', meaning: 'feeling good' }] },
@@ -169,26 +170,26 @@ test('structured parts require every chunk/gloss and complete spelling; legacy o
     { ...valid, parts: [{ chunk: 'un-', meaning: 'An overly long dictionary essay. '.repeat(5) }, valid.parts[1]] },
   ]) {
     for (const parse of [text => parseLearningResult(text, 'unhappy'), readLearningResult]) {
-      const result = parse(JSON.stringify({ ...source, wordParts, mnemonic: 'Legacy content stays hidden.' }));
+      const result = parse(JSON.stringify({ ...source, wordParts, mnemonic: 'Picture a frown.' }));
       assert.ok(result);
-      assert.equal(result.wordParts, null);
+      assert.match(result.mnemonic, /^Picture a frown\./);
       assert.equal(result.scene, source.scene);
     }
   }
   const memoryAid = { ...source, wordParts: { ...valid, kind: 'mnemonic' } };
-  assert.equal(readLearningResult(JSON.stringify(memoryAid)).wordParts.kind, 'mnemonic');
+  assert.equal(readLearningResult(JSON.stringify(memoryAid)).mnemonic.kind, 'mnemonic');
   const compound = { ...source, headword: 'well-known', wordParts: { kind: 'morphology', parts: [
     { chunk: 'well-', meaning: 'to a high degree' }, { chunk: 'known', meaning: 'recognized' },
   ] } };
-  assert.deepEqual(parseLearningResult(JSON.stringify(compound), 'well-known').wordParts, compound.wordParts);
-  assert.deepEqual(readLearningResult(JSON.stringify(compound)).wordParts, compound.wordParts);
-  assert.equal(parseLearningResult(JSON.stringify({ ...source, headword: 'constructor', wordParts: null }), 'constructor').wordParts, null);
+  assert.deepEqual(parseLearningResult(JSON.stringify(compound), 'well-known').mnemonic, compound.wordParts);
+  assert.deepEqual(readLearningResult(JSON.stringify(compound)).mnemonic, compound.wordParts);
+  assert.equal(parseLearningResult(JSON.stringify({ ...source, headword: 'constructor', wordParts: null }), 'constructor').mnemonic, null);
   assert.equal(readLearningResult('{"kind":"word","wordParts":'), null);
 });
 
 test('memory cues survive fragmented streaming, validation and saved reads without invented origins', () => {
   const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
-  const { displayWordParts } = require('../shared/learning/word-parts.cjs');
+  const { displayMnemonic } = require('../shared/learning/word-parts.cjs');
   const aid = (parts, sense) => ({ kind: 'mnemonic', parts: parts.map(([chunk, meaning]) => ({ chunk, meaning })), sense });
   const nonce = aid([['N', 'number'], ['once', 'one time']], 'a value used only once');
   const island = aid([['is', 'is'], ['land', 'dry ground']], 'land surrounded by water');
@@ -212,17 +213,55 @@ test('memory cues survive fragmented streaming, validation and saved reads witho
     for (let i = 1; i <= raw.length; i++) project(raw.slice(0, i));
     const result = parseLearningResult(raw, headword);
     for (const lesson of [snapshots.at(-1), result, readLearningResult(raw), readLearningResult(JSON.stringify(result))]) {
-      assert.deepEqual(lesson.wordParts, expected);
+      assert.deepEqual(lesson.mnemonic, expected);
     }
     if (expected) {
-      const shown = snapshots.filter(item => item.wordParts);
+      const shown = snapshots.filter(item => item.mnemonic);
       assert.ok(shown.length && !shown[0].examples.length);
-      shown.forEach(item => assert.deepEqual(item.wordParts, expected));
+      shown.forEach(item => assert.deepEqual(item.mnemonic, expected));
     } else {
-      assert.equal(displayWordParts(snapshots.at(-1)), null);
-      const cue = displayWordParts(result);
-      assert.deepEqual(cue, { kind: 'mnemonic', parts: [{ chunk: headword, meaning: result.scene }] });
-      assert.equal(result.wordParts, null);
+      assert.equal(displayMnemonic(snapshots.at(-1)), null);
+      const cue = displayMnemonic(result);
+      assert.deepEqual(cue.parts, [{ chunk: headword, meaning: result.scene }]);
+      assert.equal(result.mnemonic, null);
+    }
+  }
+});
+
+test('the same mnemonic survives completed stream fields, service validation and saved reads', () => {
+  const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
+  const { displayMnemonic } = require('../shared/learning/word-parts.cjs');
+  const parts = { kind: 'morphology', parts: [
+    { chunk: 'rain', meaning: 'falling water' }, { chunk: 'coat', meaning: 'outer layer' },
+  ], sense: 'a coat that keeps you dry' };
+  const cue = 'Picture drops sliding off your sleeves.';
+  const { wordParts: _, ...base } = word('raincoat');
+  for (const [fields, expected] of [
+    [{ mnemonic: { ...parts, cue } }, { ...parts, cue }],
+    [{ etymology: parts }, parts],
+    [{ mnemonic: { kind: 'origin', parts: [] }, etymology: parts }, parts],
+    [{ mnemonic: { ...parts, origin: 'Etymology: A saved note.' } }, { ...parts, origin: 'A saved note.' }],
+    [{ wordParts: parts, mnemonic: cue }, { ...parts, cue }],
+    [{ wordParts: parts, mnemonic: 'Mnemonic: A coat that keeps you dry!' }, parts],
+    [{ wordParts: parts, etymology: 'rain (falling water) + coat (outer layer)' }, parts],
+    [{ etymology: 'A saved origin.', mnemonic: 'unknown' }, 'A saved origin.'],
+    [{ kind: 'phrase', headword: 'take care of', mnemonic: cue }, cue],
+    [{ kind: 'sentence', mnemonic: cue, etymology: parts }, null],
+    [{ kind: 'interpretation', mnemonic: cue, wordParts: parts }, null],
+  ]) {
+    const raw = JSON.stringify({ ...base, ...fields });
+    const previews = [];
+    const project = createLessonPreview(base.headword, text => previews.push(readLessonPreview(text)));
+    for (let i = 1; i <= raw.length; i++) project(raw.slice(0, i));
+    const result = parseLearningResult(raw, base.headword);
+    for (const item of [previews.at(-1), result, readLearningResult(raw), readLearningResult(JSON.stringify(result))]) {
+      assert.deepEqual(item.mnemonic, expected);
+      assert.ok(!('wordParts' in item || 'etymology' in item));
+      assert.deepEqual(displayMnemonic(item), displayMnemonic(result));
+    }
+    for (const item of previews) {
+      if (item.mnemonic?.cue) assert.equal(item.mnemonic.cue, cue);
+      if (typeof item.mnemonic === 'string') assert.equal(item.mnemonic, expected);
     }
   }
 });
@@ -295,10 +334,11 @@ test('static GIF preview preserves its original palette and graphic control with
 test('current results omit recall and contrast while legacy clues remain readable', () => {
   assert.doesNotMatch(learningInstructions, /\b(remember|contrast)\b/i);
   for (const source of [word(), sentence()]) {
-    const legacy = { ...source, remember: ['Saved tip'] };
+    const legacy = { ...source, mnemonic: 'Picture a bridge gaining extra braces.', remember: ['Saved tip'] };
     const current = { ...source };
     delete current.contrast;
-    delete current.mnemonic;
+    delete current.wordParts;
+    current.mnemonic = source.wordParts;
     for (const data of [current, legacy]) {
       const parsed = parseLearningResult(JSON.stringify(data), data.headword);
       const client = readLearningResult(JSON.stringify(parsed));
@@ -315,23 +355,22 @@ test('current results omit recall and contrast while legacy clues remain readabl
 
 test('reviewed etymology agrees between server and legacy client; opaque words and phrases never gain invented origins', () => {
   for (const headword of ['approval', 'reinforce', 'monopoly']) {
-    const source = { ...word(headword), wordParts: null }; delete source.mnemonic;
+    const source = { ...word(headword), wordParts: null };
     const server = parseLearningResult(JSON.stringify(source), headword);
     const client = readLearningResult(JSON.stringify(source));
-    assert.deepEqual(client.wordParts, server.wordParts);
+    assert.deepEqual(client.mnemonic, server.mnemonic);
   }
   const approval = parseLearningResult(JSON.stringify({ ...word('approval'), wordParts: null }), 'approval');
-  assert.deepEqual(approval.wordParts.parts.map(part => part.chunk), ['approv-', '-al']);
-  assert.match(approval.wordParts.origin, /Latin approbare/);
+  assert.deepEqual(approval.mnemonic.parts.map(part => part.chunk), ['approv-', '-al']);
+  assert.match(approval.mnemonic.origin, /Latin approbare/);
   for (const source of [
     { ...word('qux'), wordParts: null, examples: ['Use qux as a placeholder name.'] },
     { ...sentence(), wordParts: null },
     { ...sentence(), kind: 'interpretation', headword: 'A polite greeting', wordParts: null },
   ]) {
     const result = parseLearningResult(JSON.stringify(source), source.kind === 'interpretation' ? '\u4f60\u597d' : source.headword);
-    assert.equal(result.wordParts, null);
+    assert.equal(result.mnemonic, null);
     assert.equal(result.remember, undefined);
-    assert.equal(result.mnemonic, source.mnemonic);
   }
 });
 
@@ -411,8 +450,8 @@ test('only complete lessons qualify for media, and only projected English rows q
   preview(output);
   assert.equal(snapshots.length, 2);
   assert.equal(readLessonPreview(snapshots[0]).suggestion, 'Use reinforce in a prac');
-  assert.equal(readLessonPreview(snapshots[0]).wordParts, null);
-  assert.equal(readLessonPreview(snapshots[1]).wordParts.parts.length, 2);
+  assert.equal(readLessonPreview(snapshots[0]).mnemonic, null);
+  assert.equal(readLessonPreview(snapshots[1]).mnemonic.parts.length, 2);
   for (const snapshot of snapshots) assert.equal(readLearningResult(snapshot), null);
   for (const invalid of [output, output.slice(0, -1), '{"headword":"only"}']) {
     assert.equal(readLessonPreview(invalid), null);

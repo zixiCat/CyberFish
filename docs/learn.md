@@ -4,7 +4,7 @@ Learning replaces the separate Assistant and Translation surfaces with one input
 one result. Words get IPA, copy/audio controls and memory clues. Sentences get
 correction and alternative wording without a speaker button or audio preload. Correct words do not need
 corrections; the English dictionaries additionally protect recognized words from
-unnecessary correction suggestions. Etymology or Mnemonic follows Explanation and shares a
+unnecessary correction suggestions. One Mnemonic row follows Explanation and shares a
 line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
 Chinese is activated and resets for each result. During generation, English rows and examples fill in from
 the shared SSE feed. Only the completed, validated lesson can enable speech,
@@ -35,9 +35,9 @@ image output under its [data controls](https://developers.openai.com/api/docs/gu
 Zero Data Retention overrides storage. The final SSE status includes validated
 `responseId` and `requestId` values when available. GIF bytes stay out of status events.
 
-Etymology uses structured `{kind, parts: [{chunk, meaning}], sense?, origin?}` data.
+A word’s mnemonic contains spelling chunks, glosses, a sense and an optional cue.
 Each gloss has at most eight words and 60 characters. The optional arrow
-connects the parts to the meaning of the whole word. A **Root guide** is a
+connects the parts to the meaning of the whole word. A root guide is a
 teaching breakdown. For example, **hypo-** (under) + **-thet-** (put/place) +
 **-ical** (relating to) → based on a supposition. The word comes from
 [Greek](https://www.ahdictionary.com/word/search.html?q=hypothetical).
@@ -49,7 +49,7 @@ boundary hyphens, whitespace and gloss fields before checking the spelling.
 A supplied base can lose a final e or change y to i only if the resulting
 parts spell the entire word. Reviewed words and selected families can fill
 missing parts on older snapshots. A suffix alone is insufficient evidence.
-For opaque words the same row changes to **Mnemonic**. A structured
+Creative splits begin with “Think” to distinguish them from historical roots. A structured
 `mnemonic` may use spelling associations or a single whole-word image
 (up to 14 words and 100 characters). For example, **N** (number) +
 **once** (one time) → a value used only once illustrates the
@@ -59,12 +59,12 @@ comes from a Middle English expression for a particular occasion.
 If a saved lesson has no usable parts, the view pairs the bold headword
 with a brief scene, usage example or definition. Old prose is never split.
 Each new lookup requests fresh text. Reading a snapshot leaves the saved
-data and the separate GIF cache intact. Legacy
-`mnemonic`, `remember` and `contrast` fields are accepted but hidden and no longer
-requested. GIF prompts keep using the independent `scene` field.
+data and the separate GIF cache intact. Older word parts, origin notes and
+memory cues are combined once, without adding recall or comparison sections.
+GIF prompts keep using the independent `scene` field.
 Click a field or focus it and press Enter or Space to copy its value. The IPA
-and audio control are independent. Etymology copies the guide label, glossed
-parts, combined meaning and any origin note. Words and phrases show Examples. Clicking the heading or any
+and audio control are independent. Copying a mnemonic includes its glosses,
+sense and any inline notes. Words and phrases show Examples. Clicking the heading or any
 bullet copies the whole list, one example per line. Sentence and interpretation
 results ignore examples in saved data. Selecting text, dragging and long presses leave the
 clipboard alone.
@@ -76,8 +76,10 @@ clients; no second translation UI is mounted. The earlier palette/footer and
 visible input-heading/help cleanup remains intact.
 
 A phrase is a vocabulary expression such as “get rid of”, including phrasal verbs and idioms.
-It uses the full expression for pronunciation, examples and the animation. Only words have
-etymology. Submit an older lesson again for fresh classification. The app never requests
+It uses the full expression for pronunciation, examples and the animation.
+A phrase can have a short mnemonic for the whole expression.
+Only words have structured breakdowns. Submit an older lesson again for fresh classification.
+The app never requests
 a new paid lesson automatically to upgrade an old result.
 
 ## Memory GIFs

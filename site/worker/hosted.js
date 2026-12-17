@@ -75,7 +75,7 @@ async function localCommands(path, input, env, user, request, transport) {
   let result;
   if (op.name === 'word-parts') {
     const parts = readWordParts(null, text);
-    result = parts ? partsText(parts) : 'No reviewed split for this word. Try Learning for more context.';
+    result = parts ? displayMnemonic({ kind: 'word', mnemonic: parts }).text : 'No reviewed split for this word. Try Learning for more context.';
   } else {
     result = JSON.stringify({ words: text.trim().split(/\s+/u).length, characters: [...text].length,
       lines: text.split(/\r?\n/u).length }, null, 2);

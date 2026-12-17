@@ -32,7 +32,7 @@ assert.doesNotMatch(client, /'Web build ' \+ webBuild/);
 assert.match(client, /Keyboard shortcuts/);
 assert.match(client, /Command output/);
 assert.match(client, /"data-layout":"workspace"/);
-assert(client.includes('Filter commands') && client.includes('Root guide') && !client.includes('FISH_WEB_'));
+assert(client.includes('Filter commands') && client.includes('Mnemonic: ') && !client.includes('FISH_WEB_'));
 assert((await call('/sw.js')).text.includes(main));
 const path = '/api/settings';
 assert.equal((await call(path, undefined, '')).code, 401);
@@ -57,30 +57,31 @@ async function learn(inputText) {
   const lesson = JSON.parse(entries.at(-1).outputText);
   const preview = entries.findLast(entry => entry.status === 'streaming');
   assert.deepEqual(JSON.parse(preview.outputText).partsOfSpeech, lesson.partsOfSpeech);
-  assert.deepEqual(JSON.parse(preview.outputText).wordParts, lesson.wordParts);
+  assert.deepEqual(JSON.parse(preview.outputText).mnemonic, lesson.mnemonic);
   assert.equal(entries.filter(entry => entry.image).length, lesson.kind === 'sentence' ? 0 : 1);
   return lesson;
 }
 assert.deepEqual((await learn('open')).partsOfSpeech, ['vt.', 'vi.']);
 const word = await learn('hypothetical');
-assert.deepEqual(word.wordParts.parts.map(part => part.chunk), ['hypo-', '-thet-', '-ical']);
-assert.equal(word.wordParts.sense, 'based on a supposition');
+assert.deepEqual(word.mnemonic.parts.map(part => part.chunk), ['hypo-', '-thet-', '-ical']);
+assert.equal(word.mnemonic.sense, 'based on a supposition');
 assert.equal(word.examples.length, 2);
 assert.deepEqual(word.partsOfSpeech, ['adj.']);
 const nonce = await learn('nonce');
 assert.deepEqual(nonce.partsOfSpeech, ['n.']);
 const phrase = await learn('get rid of');
 assert.deepEqual(phrase.partsOfSpeech, ['v. phr.']);
-assert.deepEqual(nonce.wordParts, { kind: 'mnemonic',
+assert.deepEqual(nonce.mnemonic, { kind: 'mnemonic',
   parts: [{ chunk: 'N', meaning: 'number' }, { chunk: 'once', meaning: 'one time' }], sense: 'a value used only once' });
-assert.deepEqual((await learn('went')).wordParts.parts, [{ chunk: 'went', meaning: 'yesterday I went home' }]);
-assert.equal(phrase.wordParts, null);
+assert.deepEqual((await learn('went')).mnemonic.parts, [{ chunk: 'went', meaning: 'yesterday I went home' }]);
+assert.equal(phrase.mnemonic, 'Carry the last box of clutter out the door.');
 assert.match(client, /Mnemonic/);
+assert.doesNotMatch(client, /'Etymology'|Root guide · /);
 assert.doesNotMatch(client, /No reliable split/);
 const sentence = await learn('A hypothetical case.');
 assert.deepEqual(sentence.examples, []);
 assert.deepEqual(sentence.partsOfSpeech, []);
-assert.equal(sentence.wordParts, null);
+assert.equal(sentence.mnemonic, null);
 assert.match((await call('/api/commands/stream')).text, /Set command URL in Settings/);
 assert.match((await call('/api/commands/word-parts/run', { text: 'hypothetical' })).text, /based on a supposition/);
 assert.match((await call('/api/commands/text-stats/run', { text: 'One two three' })).text, /words\\"\s*:\s*3/);

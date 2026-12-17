@@ -16,11 +16,11 @@ test('fragmented fields, escaped strings, word parts and individual examples arr
   const snapshots = stream(value);
   assert(snapshots.some(x => x.headword === 'rein' && !x.suggestion));
   assert(snapshots.some(x => x.suggestion === 'Say "hel'));
-  assert(snapshots.some(x => x.wordParts?.parts.length === 2 && !x.examples.length));
+  assert(snapshots.some(x => x.mnemonic?.parts.length === 2 && !x.examples.length));
   assert(snapshots.some(x => x.examples.join(' ') === 'First. Sec'));
   assert.equal(snapshots.at(-1).suggestion, value.suggestion);
   assert.deepEqual(snapshots.at(-1).examples, value.examples);
-  assert(!snapshots.some(x => 'chinese' in x || 'scene' in x || 'mnemonic' in x));
+  assert(!snapshots.some(x => 'chinese' in x || 'scene' in x || 'wordParts' in x || 'etymology' in x));
 });
 
 test('vocabulary and sentence previews keep their distinct contracts and suppress secrets', () => {
@@ -29,10 +29,10 @@ test('vocabulary and sentence previews keep their distinct contracts and suppres
   assert(phrase.length > 0);
   assert(!JSON.stringify(phrase).includes('sk-'));
   const preview = stream({ ...word(), kind: 'phrase', headword: 'take care of' }).at(-1);
-  assert(preview.examples.length && !preview.ipa && !preview.wordParts);
+  assert(preview.examples.length && !preview.ipa && !preview.mnemonic);
   const full = stream({ ...sentence(), explanation: '\u6c49' });
   assert(full.length > 0);
-  assert(full.every(x => !x.explanation && !x.examples.length && !x.wordParts && !x.ipa));
+  assert(full.every(x => !x.explanation && !x.examples.length && !x.mnemonic && !x.ipa));
   assert.throws(() => createLessonPreview('', () => {})('x'.repeat(100001)));
 });
 

@@ -57,7 +57,7 @@ export function hostedFixture() {
         : input === 'take care of' || input === 'get rid of' ? ['verb phrase'] : [],
       ipa: word ? '/ˌhaɪpəˈθetɪkəl/' : null, correction: null, suggestion: input,
       casual: 'Just imagine it.', similar: ['supposed', 'imaginary'], simple: 'Based on an assumption.',
-      explanation: 'Used to consider what might happen.', wordParts: null,
+      explanation: 'Used to consider what might happen.', mnemonic: input === 'get rid of' ? 'Carry the last box of clutter out the door.' : null,
       scene: 'One clear action.',
       examples: phrase ? ['I want to get rid of these old clothes.', 'We should get rid of this clutter.'] : ['That is a hypothetical question.', 'Consider a hypothetical case.'],
       chinese: { meaning: 'Hidden meaning fixture', explanation: 'Hidden explanation fixture' },
@@ -84,7 +84,7 @@ export function hostedFixture() {
       simple: 'Look after someone or something.', explanation: 'Provide what someone or something needs.',
       examples: ['Can you take care of my cat?'], similar: ['look after'],
     });
-    if (input === 'went') answer.wordParts = {
+    if (input === 'went') answer.mnemonic = {
       kind: 'mnemonic', parts: [{ chunk: 'went', meaning: 'yesterday I went home' }], sense: 'past of go',
     };
     if (input === 'streaming' || input === 'take care of') {

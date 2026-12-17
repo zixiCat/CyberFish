@@ -19,7 +19,7 @@ for (const input of ['monopoly', 'reinforce', 'get rid of', 'take care of', 'in 
   const result = JSON.parse(entry.outputText);
   assert.equal(result.kind, input.includes(' ') ? 'phrase' : 'word');
   assert.ok(result.examples.length);
-  if (result.kind === 'phrase') assert.equal(result.wordParts, null);
+  if (result.kind === 'phrase') assert.ok(result.mnemonic === null || typeof result.mnemonic === 'string');
   const before = calls.length;
   const image = await run(entry.image);
   assert.equal(image.phase, 'complete');

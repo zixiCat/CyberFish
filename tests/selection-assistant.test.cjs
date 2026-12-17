@@ -326,7 +326,7 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     const first = app.selectionAssistant.run('biography');
     await first.completion;
     const stale = app.selectionAssistant.getSnapshot().entry;
-    assert.equal(JSON.parse(stale.outputText).wordParts, null);
+    assert.equal(JSON.parse(stale.outputText).mnemonic, null);
     learningReply.wordParts = { kind: 'guide', sense: 'an account of a life', parts: [
       { chunk: 'bio‑', meaning: 'life' }, { chunk: '‑graphy', meaning: 'writing' },
     ] };
@@ -334,8 +334,8 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     await next.completion;
     const fresh = app.selectionAssistant.getSnapshot().entry;
     assert.notEqual(fresh.id, stale.id);
-    assert.equal(JSON.parse(fresh.outputText).wordParts.sense, 'an account of a life');
-    assert.equal(JSON.parse(stale.outputText).wordParts, null);
+    assert.equal(JSON.parse(fresh.outputText).mnemonic.sense, 'an account of a life');
+    assert.equal(JSON.parse(stale.outputText).mnemonic, null);
     assert.equal(requests.length, before + 2);
     assert.match(requests.at(-1).instructions, /spelling-aligned teaching breakdown/);
 

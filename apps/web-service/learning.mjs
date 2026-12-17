@@ -1,6 +1,6 @@
 import { recordProviderIds } from '../../shared/learning/responses.cjs';
 import { createLessonPreview } from '../../shared/learning/lesson-preview.cjs';
-import { readWordParts } from '../../shared/learning/word-parts.cjs';
+import { normalizeMnemonic } from '../../shared/learning/word-parts.cjs';
 import { imageTicket } from './memory-image.mjs';
 import { nextReasoning } from './web-providers.mjs';
 import { randomUUID } from 'node:crypto';
@@ -17,10 +17,11 @@ const schema = Type.Object({
   partsOfSpeech: Type.Optional(Type.Array(Type.Union(Object.keys(partNames).map(label => Type.Literal(label))),
     { maxItems: 3, uniqueItems: true })),
   headword: field, ipa: optional, correction: optional, suggestion: field, casual: field,
-  similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, wordParts: Type.Union([optional, Type.Object({
-    kind: field, parts: Type.Array(Type.Object({ chunk: field, meaning: field }), { maxItems: 6 }), sense: Type.Optional(field),
+  similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, mnemonic: Type.Union([optional, Type.Object({
+    kind: field, parts: Type.Array(Type.Object({ chunk: field, meaning: field }), { maxItems: 6 }),
+    sense: Type.Optional(field), origin: Type.Optional(field), cue: Type.Optional(field),
   })]),
-  mnemonic: Type.Optional(field), examples: Type.Array(field, { maxItems: 4 }), contrast: Type.Optional(field), scene: field,
+  examples: Type.Array(field, { maxItems: 4 }), contrast: Type.Optional(field), scene: field,
   chinese: Type.Object({ meaning: field, explanation: field }, { additionalProperties: false }),
 }, { additionalProperties: false });
 
@@ -89,13 +90,13 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
     const vocabulary = value.kind === 'word' || value.kind === 'phrase';
     value.partsOfSpeech = readPartsOfSpeech(value.kind, value.partsOfSpeech);
-    value.wordParts = value.kind === 'word' ? readWordParts(value.wordParts, value.headword, value.simple) : null;
+    normalizeMnemonic(value);
     if (!vocabulary) value.examples = [];
     if (!Value.Check(schema, value) || (vocabulary && !value.examples.length)) throw new Error();
     const { chinese, ...english } = value;
     if (/\p{Script=Han}/u.test(JSON.stringify(english))) throw new Error();
     if (value.correction?.trim().toLowerCase() === inputText.toLowerCase()) value.correction = null;
-    if (value.kind !== 'word') value.ipa = value.wordParts = null;
+    if (value.kind !== 'word') value.ipa = null;
     entry.outputText = JSON.stringify(value);
     check(entry.outputText);
     entry.image = await imageTicket(user, settings.learningKey, value);

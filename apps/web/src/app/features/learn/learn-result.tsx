@@ -2,9 +2,9 @@ import { Button, message } from 'antd';
 import { useId } from 'react';
 import { useSetState } from 'react-use';
 import type { LearningResult, LessonPreview } from './learning-result';
-import { displayWordParts, partNames } from './word-parts';
+import { displayMnemonic, partNames } from './word-parts';
 import { MemoryGif } from './memory-gif';
-import { useResultCopy } from './use-result-copy';
+import { copyValue, useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
 import { SpeechPlaybackButton } from '../speech/speech-playback-button';
 
@@ -24,32 +24,29 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   });
   const examples = vocabulary && result.examples.length > 0
     ? copyText('examples', result.examples.join('\n')) : null;
-  const wordParts = displayWordParts(result);
-  const aid = wordParts?.kind === 'mnemonic';
-  const label = aid ? 'Mnemonic' : 'Etymology';
-  const qualifier = wordParts?.kind === 'guide' ? 'Root guide · ' : '';
-  const sense = wordParts?.sense ? ` → ${wordParts.sense}` : '';
-  const breakdown = wordParts && copyText(label.toLowerCase(), [
-    (aid ? 'Mnemonic: ' : qualifier) + wordParts.parts.map(part => `${part.chunk} (${part.meaning})`).join(' + ') + sense, wordParts.origin,
-  ].filter(Boolean).join('\n'));
+  const mnemonic = displayMnemonic(result);
+  const breakdown = mnemonic && copyText('mnemonic', mnemonic.text);
   const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
-      <span className="font-medium">{label}: </span><span className="whitespace-pre-wrap">{text}</span>
+      <span className="font-medium">{label}: </span>
+      <span {...copyValue} className={`${copyValue.className} whitespace-pre-wrap`}>{text}</span>
     </span>
   </div>;
   return (
-    <article className="flex flex-col gap-5 text-sm" aria-label="Learning result">
+    <article className="flex flex-col gap-5 text-sm [--copy-shade:0%]" aria-label="Learning result">
       {holder}
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
         {showPronunciation && <div className="flex flex-wrap items-center gap-2.5">
           {result.partsOfSpeech.map(part => (
             <span key={part} className="rounded-sm bg-(--app-code-bg) px-1.25 text-sm font-medium">
-              <span {...copyText('part of speech', part)} aria-label={partNames[part]}>{part}</span>
+              <span {...copyText('part of speech', part)} aria-label={partNames[part]}>
+                <span {...copyValue}>{part}</span>
+              </span>
             </span>
           ))}
           {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
-          {result.ipa && <span {...copyText('IPA', result.ipa)}>{result.ipa}</span>}
+          {result.ipa && <span {...copyText('IPA', result.ipa)}><span {...copyValue}>{result.ipa}</span></span>}
         </div>}
         {!/\p{Script=Han}/u.test(input) && row('Original', input)}
         {row('Corrected', result.correction ?? 'No correction needed.')}
@@ -58,22 +55,25 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
         {result.similar.length > 0 && row('Similar', result.similar.join(' · '))}
         {row('Simple', result.simple)}
         {row('Explanation', result.explanation)}
-        {result.kind === 'word' && wordParts && <div aria-label={label}>
+        {mnemonic && <div aria-label="Mnemonic">
           <span {...breakdown}>
-            <span className="font-medium">{label + ': '}</span>
-            {qualifier}
-            {wordParts.parts.map((part, index) => <span key={index}>
-              {index > 0 && <> <span>+</span>&nbsp;</>}
-              <strong>{part.chunk}</strong>&nbsp;({part.meaning})
-            </span>)}
-            {sense}
-            {wordParts.origin && <span> — {wordParts.origin}</span>}
+            <span className="font-medium">{'Mnemonic: '}</span>
+            <span {...copyValue}>
+              {mnemonic.prefix}
+              {mnemonic.parts.map((part, index) => <span key={index}>
+                {index > 0 && <> <span>+</span>&nbsp;</>}
+                <strong>{part.chunk}</strong>&nbsp;({part.meaning})
+              </span>)}
+              {mnemonic.suffix}
+            </span>
           </span>
         </div>}
-        {examples && <section aria-label="Examples">
+        {examples && <section aria-label="Examples" data-copy-group>
           <h3 className="m-0 text-sm font-medium"><span {...examples}>Examples</span></h3>
           <ul className="m-0 mt-1.25 list-disc space-y-1.25 pl-5 leading-6">
-            {result.examples.map((example, index) => <li key={index}><span {...examples} tabIndex={-1}>{example}</span></li>)}
+            {result.examples.map((example, index) => <li key={index}>
+              <span {...examples} tabIndex={-1}><span {...copyValue}>{example}</span></span>
+            </li>)}
           </ul>
         </section>}
       </div>

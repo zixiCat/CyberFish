@@ -3,17 +3,17 @@
 const reviewed = new Map([
   // https://www.merriam-webster.com/dictionary/reinforce
   // https://www.etymonline.com/word/reinforce
-  ['reinforce', { kind: 'origin', parts: [
+  ['reinforce', { kind: 'origin', sense: 'make something stronger', parts: [
     { chunk: 're-', meaning: 'again' }, { chunk: 'inforce', meaning: 'strengthen; older enforce' },
   ] }],
   // https://www.merriam-webster.com/dictionary/monopoly
-  ['monopoly', { kind: 'origin', parts: [
+  ['monopoly', { kind: 'origin', sense: 'one seller controls the market', parts: [
     { chunk: 'mono-', meaning: 'one' }, { chunk: '-poly', meaning: 'selling; Greek pōlein' },
   ] }],
   // https://www.dictionary.com/browse/approval and https://www.etymonline.com/word/approve
-  ['approval', { kind: 'morphology', parts: [
+  ['approval', { kind: 'morphology', sense: 'acceptance or permission', parts: [
     { chunk: 'approv-', meaning: 'approve; accept as good' }, { chunk: '-al', meaning: 'act or result' },
-  ], origin: 'Approve comes through French from Latin approbare: ad- (to) + probare (test or prove). Approval adds -al, dropping the final e.' }],
+  ], origin: 'Approve comes through French from Latin approbare. Drop the final e before -al.' }],
 ]);
 
 // Spelling-aligned teaching guides. These connect roots to a modern meaning,
@@ -115,17 +115,6 @@ function nonceAid(definition) {
   ], sense: 'a value used only once' };
 }
 
-// Old snapshots may lack structured parts. Use the lesson's own visual
-// example without modifying the saved lesson or requesting another image.
-function displayWordParts(lesson) {
-  if (lesson.kind !== 'word') return null;
-  if (lesson.wordParts || !lesson.scene) return lesson.wordParts;
-  const cues = [lesson.scene, lesson.examples?.[0], lesson.simple].map(clean);
-  const cue = cues.find(text => shortEnglish(text, 100, 16))
-    || clean(lesson.simple).split(' ').slice(0, 14).join(' ').slice(0, 100) + '…';
-  return { kind: 'mnemonic', parts: [{ chunk: lesson.headword, meaning: cue }] };
-}
-
 function readWordParts(value, headword, definition = '') {
   const key = hyphens(clean(headword)).toLowerCase();
   if (!/^[a-z]+(?:-[a-z]+)*$/.test(key)) return null;
@@ -146,4 +135,80 @@ function readWordParts(value, headword, definition = '') {
   return candidate;
 }
 
-module.exports = { readWordParts, displayWordParts };
+// Preserve prose from older lessons without guessing roots from it.
+function clueText(value) {
+  const text = clean(value).replace(/^(?:(?:mnemonic|etymology|memory association|how to remember)\s*:\s*)+/i, '');
+  if (/^(?:no (?:known |established |clear |reliable |useful )?(?:origin|etymology|mnemonic)|(?:origin|etymology) (?:unknown|unclear))\b/i.test(text)) return '';
+  return shortEnglish(text, 500, 100) ? text : '';
+}
+
+const clueKey = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+const glosses = parts => parts.map(({ chunk, meaning }) => chunk + ' (' + meaning + ')').join(' + ');
+
+function readMnemonic(lesson) {
+  const { kind, headword, simple, mnemonic, wordParts, etymology } = lesson;
+  if (kind !== 'word' && kind !== 'phrase') return null;
+  let parts = null;
+  if (kind === 'word') {
+    for (const candidate of [mnemonic, wordParts, etymology]) {
+      if (!Array.isArray(candidate?.parts)) continue;
+      parts = readWordParts(candidate, headword, simple);
+      if (parts) break;
+    }
+    parts ??= readWordParts(null, headword, simple);
+  }
+  const seen = new Set();
+  const distinct = value => {
+    const text = clueText(value);
+    const key = clueKey(text);
+    if (!key || seen.has(key)) return '';
+    seen.add(key);
+    return text;
+  };
+  if (parts) {
+    const breakdown = glosses(parts.parts);
+    seen.add(clueKey(breakdown));
+    if (parts.sense) {
+      seen.add(clueKey(parts.sense));
+      seen.add(clueKey(breakdown + parts.sense));
+    }
+    for (const part of parts.parts) seen.add(clueKey(part.meaning));
+    if (parts.origin) {
+      const origin = distinct(parts.origin);
+      if (origin) parts.origin = origin;
+      else delete parts.origin;
+    }
+  }
+  const cue = distinct(mnemonic?.cue) || distinct(mnemonic) || distinct(wordParts?.cue);
+  const origin = distinct(etymology) || (parts ? '' : distinct(wordParts));
+  const note = cue && origin ? clueText(cue + ' — ' + origin) || cue : cue || origin;
+  if (!parts) return note || null;
+  return note ? { ...parts, cue: note } : parts;
+}
+
+function normalizeMnemonic(lesson) {
+  lesson.mnemonic = readMnemonic(lesson);
+  delete lesson.wordParts;
+  delete lesson.etymology;
+}
+
+// Use the same wording for both renderers and the clipboard. Only a
+// completed lesson can supply a fallback scene when the clue is missing.
+function displayMnemonic(lesson) {
+  if (lesson.kind !== 'word' && lesson.kind !== 'phrase') return null;
+  let data = lesson.mnemonic;
+  if (!data && lesson.kind === 'word' && lesson.scene) {
+    const cues = [lesson.scene, lesson.examples?.[0], lesson.simple].map(clean);
+    const cue = cues.find(text => shortEnglish(text, 100, 16))
+      || clean(lesson.simple).split(' ').slice(0, 14).join(' ').slice(0, 100) + '…';
+    data = { kind: 'mnemonic', parts: [{ chunk: lesson.headword, meaning: cue }] };
+  }
+  if (!data) return null;
+  if (typeof data === 'string') return { parts: [], prefix: '', suffix: data, text: data };
+  const { kind, parts, sense, origin, cue } = data;
+  const prefix = kind === 'mnemonic' && parts.length > 1 ? 'Think ' : '';
+  const suffix = (sense ? ' → ' + sense : '') + (origin ? ' — ' + origin : '') + (cue ? ' — ' + cue : '');
+  return { parts, prefix, suffix, text: prefix + glosses(parts) + suffix };
+}
+
+module.exports = { readWordParts, readMnemonic, normalizeMnemonic, displayMnemonic };
