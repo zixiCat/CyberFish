@@ -29,11 +29,11 @@ export default fp(async function selectionAssistantPlugin(fastify: FastifyInstan
     config,
     controller,
     readSelectedText: getGlobalSelectedText,
-    generate: async (inputText, onDelta, signal) => {
+    generate: async (inputText, onDelta, signal, ids) => {
       const prompts = buildSelectionAssistantPrompts(config.promptFilePath, inputText);
       const output = await generateSelectionAssistantResponse(config, {
         ...prompts, systemPrompt: `${prompts.systemPrompt}\n\n${learningInstructions}`,
-      }, createLessonPreview(inputText, onDelta, [config.apiKey]), signal);
+      }, createLessonPreview(inputText, onDelta, [config.apiKey]), signal, ids);
       const result = parseLearningResult(output, inputText);
       if (result.kind === 'word' && result.correction && await isKnownEnglishWord(inputText)) result.correction = null;
       const lesson = JSON.stringify(result);

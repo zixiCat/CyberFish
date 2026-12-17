@@ -16,6 +16,17 @@ verbosity and reasoning effort `none`. It uses standard mode by default and
 omits the optional reasoning summary. Rejected Terra settings fail without
 a retry. Other configured models keep their existing low-effort negotiation.
 
+Learning sends `store: true` for new lessons and newly generated memory GIFs.
+Open [Platform Logs → Responses](https://platform.openai.com/logs)
+in the organization and project of the key used on that device or web account.
+Each new GIF uses a separate response with the configured text model and one
+forced `image_generation` call. The selected image model appears inside that
+call. The outer model can add token charges. Cached GIFs make no new call.
+Old requests are not backfilled. OpenAI can retain prompts, lesson content and
+image output under its [data controls](https://developers.openai.com/api/docs/guides/your-data).
+Zero Data Retention overrides storage. The final SSE status includes validated
+`responseId` and `requestId` values when available. GIF bytes stay out of status events.
+
 Etymology uses structured `{kind, parts: [{chunk, meaning}], sense?, origin?}` data.
 Each gloss has at most eight words and 60 characters. The optional arrow
 connects the parts to the meaning of the whole word. A **Root guide** is a
@@ -95,8 +106,7 @@ readable at their original URLs, while Sunburst requests use a different cache
 identity and never reuse a Flare animation as a Sunburst result.
 
 These settings are documented in the [image generation guide](https://developers.openai.com/api/docs/guides/image-generation)
-and [Images API reference](https://developers.openai.com/api/reference/resources/images/methods/generate),
-reviewed December 13, 2026. High complexity gives Sunburst more time to plan
+and [Responses tool reference](https://developers.openai.com/api/reference/resources/responses/methods/create). High complexity gives Sunburst more time to plan
 relationships between objects and can increase latency. Saved complexity choices
 take precedence. Changing complexity uses a separate cache entry and preserves
 existing GIFs. Quality controls rendering separately. GIF output requires the model's

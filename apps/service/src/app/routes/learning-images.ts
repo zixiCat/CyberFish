@@ -20,7 +20,7 @@ export default async function (fastify: FastifyInstance) {
   catch (error) { settingsError = (error as Error).message; }
   const token = randomBytes(32).toString('hex');
   const jobs = createLearningImageJobs(path.resolve(process.env.SCRIPTS_ROOT || '.', 'tmp/learning-gifs'),
-    (settings, result, signal) => generateMemoryGif(config, settings, result, signal));
+    (settings, result, signal, ids) => generateMemoryGif(config, settings, result, signal, ids));
   let access: ReturnType<typeof checkImageAccess> | undefined;
   const local = async (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
     if (!isLocalRequest(request)) return reply.code(403).send({ message: 'Memory GIFs are available only inside the local app.' });

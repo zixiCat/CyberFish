@@ -1,3 +1,4 @@
+import type { ProviderIds } from './responses';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -5,12 +6,12 @@ import type { LearningResult } from './learning-result';
 import { inspectLearningGif } from './gif';
 import { imageFailure, type LearningImageOptions } from './image-provider';
 
-export interface ImageJobState {
+export interface ImageJobState extends ProviderIds {
   key: string; phase: 'loading' | 'complete' | 'error'; message: string;
   url?: string; previewUrl?: string; frames?: number; width?: number; height?: number; durationMs?: number;
 }
 interface ImageJob { state: ImageJobState; completion: Promise<void> }
-export function createLearningImageJobs(root: string, generate: (options: LearningImageOptions, result: LearningResult, signal: AbortSignal) => Promise<Buffer>) {
+export function createLearningImageJobs(root: string, generate: (options: LearningImageOptions, result: LearningResult, signal: AbortSignal, ids: ProviderIds) => Promise<Buffer>) {
   const jobs = new Map<string, ImageJob>();
   const controllers = new Set<AbortController>();
   const validKey = (key: string) => /^[a-f0-9]{64}$/.test(key);
@@ -25,10 +26,11 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
     jobs.set(key, job);
     const controller = new AbortController(); controllers.add(controller);
     job.completion = Promise.resolve().then(async () => {
+      const ids: ProviderIds = {};
       try {
         let bytes: Buffer | undefined;
         try { bytes = await readFile(file(key, false)); inspectLearningGif(bytes); } catch { bytes = undefined; }
-        if (!bytes) bytes = await generate(options, result, controller.signal);
+        if (!bytes) bytes = await generate(options, result, controller.signal, ids);
         const info = inspectLearningGif(bytes);
         if (controller.signal.aborted) return;
         await mkdir(root, { recursive: true });
@@ -37,7 +39,7 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
           try { await writeFile(temporary, content, { flag: 'wx', mode: 0o600 }); await rename(temporary, destination); }
           finally { await rm(temporary, { force: true }); }
         }
-        job.state = { key, phase: 'complete', message: 'Generated memory GIF', url: `/learn/images/${key}.gif`, previewUrl: `/learn/images/${key}.preview.gif`, frames: info.frames, width: info.width, height: info.height, durationMs: info.durationMs };
+        job.state = { ...ids, key, phase: 'complete', message: 'Generated memory GIF', url: `/learn/images/${key}.gif`, previewUrl: `/learn/images/${key}.preview.gif`, frames: info.frames, width: info.width, height: info.height, durationMs: info.durationMs };
         // Bound persisted media to 100 animations, evicting oldest completed files.
         const files = (await readdir(root)).filter(name => /^[a-f0-9]{64}\.gif$/.test(name));
         if (files.length > 100) {
@@ -48,7 +50,7 @@ export function createLearningImageJobs(root: string, generate: (options: Learni
             if (old.name.slice(0, 64) !== key) jobs.delete(old.name.slice(0, 64));
           }
         }
-      } catch (error) { job.state = { key, phase: 'error', message: imageFailure(error) }; }
+      } catch (error) { job.state = { ...ids, key, phase: 'error', message: imageFailure(error) }; }
       finally { controllers.delete(controller); }
     });
     return job;

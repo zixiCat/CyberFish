@@ -1,4 +1,4 @@
-// Reviewed against the Images API on 2026-12-13. No text-model reasoning fields.
+// These settings apply to the image_generation tool, independently of the text model.
 export const imageChoices = {
   LEARN_IMAGE_ENABLED: ['on', 'off'],
   LEARN_IMAGE_MODEL: ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'],

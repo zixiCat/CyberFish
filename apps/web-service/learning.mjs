@@ -1,3 +1,4 @@
+import { recordProviderIds } from '../../shared/learning/responses.cjs';
 import { createLessonPreview } from '../../shared/learning/lesson-preview.cjs';
 import { readWordParts } from '../../shared/learning/word-parts.cjs';
 import { imageTicket } from './memory-image.mjs';
@@ -20,7 +21,7 @@ const schema = Type.Object({
   chinese: Type.Object({ meaning: field, explanation: field }, { additionalProperties: false }),
 }, { additionalProperties: false });
 
-async function* deltas(response) {
+async function* deltas(response, entry, settings) {
   const decoder = new TextDecoder();
   let buffer = '';
   for await (const chunk of response.body) {
@@ -33,6 +34,7 @@ async function* deltas(response) {
       buffer = buffer.slice(end + 2);
       if (!data || data === '[DONE]') continue;
       const item = JSON.parse(data);
+      if (item.response) recordProviderIds(entry, undefined, item.response.id, settings.learningKey, settings.commandKey);
       if (item.type === 'response.completed') return;
       if (['error', 'response.failed', 'response.incomplete'].includes(item.type)) throw new Error();
       if (item.type === 'response.output_text.delta' && typeof item.delta === 'string') yield item.delta;
@@ -53,8 +55,10 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     for (;;) {
       response = await request(endpoint, 'responses', settings.learningKey, {
         ...(terra && { text: { format: { type: 'text' }, verbosity: 'low' } }),
-        model: settings.model, instructions, input: inputText, stream: true, store: false, ...(effort && { reasoning: { effort } }),
+        model: settings.model, instructions, input: inputText, stream: true, store: true, ...(effort && { reasoning: { effort } }),
       });
+      delete entry.requestId;
+      recordProviderIds(entry, response.headers.get('x-request-id'), undefined, settings.learningKey, settings.commandKey);
       if (response.ok) break;
       if (terra || response.status !== 400) throw new Error();
       const reader = response.body.getReader();
@@ -74,7 +78,7 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
       entry.outputText = snapshot;
       update();
     }, [settings.learningKey, settings.commandKey]);
-    for await (const delta of deltas(response)) {
+    for await (const delta of deltas(response, entry, settings)) {
       output += delta;
       preview(output);
     }

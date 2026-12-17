@@ -1,3 +1,4 @@
+import { captureRequestFailure, recordProviderIds, type ProviderIds } from '../../services/learning/responses';
 import OpenAI from 'openai';
 import type { SelectionAssistantConfig } from './config';
 import { withMinimumReasoning } from '../../services/openai-reasoning';
@@ -10,6 +11,7 @@ export const generateSelectionAssistantResponse = async (
   },
   onDelta: (outputText: string) => void,
   signal?: AbortSignal,
+  ids: ProviderIds = {},
 ): Promise<string> => {
   const client = new OpenAI({
     apiKey: config.apiKey,
@@ -24,16 +26,19 @@ export const generateSelectionAssistantResponse = async (
     reasoning,
     ...(terra && { text: { format: { type: 'text' as const }, verbosity: 'low' as const } }),
     stream: true,
-    store: false,
+    store: true,
     instructions: prompts.systemPrompt,
     input: prompts.userPrompt,
-  }, { signal });
-  const stream = terra ? await create({ effort: 'none' }) : await withMinimumReasoning(config, create);
+  }, { signal }).withResponse();
+  const request = terra ? create({ effort: 'none' }) : withMinimumReasoning(config, create);
+  const { data: stream, request_id } = await request.catch(captureRequestFailure(ids, config.apiKey));
 
+  recordProviderIds(ids, request_id, undefined, config.apiKey);
   let outputText = '';
   let completed = false;
 
   for await (const event of stream) {
+    if ('response' in event) recordProviderIds(ids, undefined, event.response?.id, config.apiKey);
     if (event.type === 'error') {
       throw new Error(event.message);
     }

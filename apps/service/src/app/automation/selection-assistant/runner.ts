@@ -1,3 +1,4 @@
+import type { ProviderIds } from '../../services/learning/responses';
 import { randomUUID } from 'node:crypto';
 import type { SelectionAssistantConfig } from './config';
 import type { SelectionAssistantController, SelectionAssistantEntry } from './types';
@@ -6,7 +7,7 @@ interface RunnerDependencies {
   config: SelectionAssistantConfig;
   controller: SelectionAssistantController;
   readSelectedText: () => Promise<string>;
-  generate: (inputText: string, onDelta: (text: string) => void, signal: AbortSignal) => Promise<string>;
+  generate: (inputText: string, onDelta: (text: string) => void, signal: AbortSignal, ids: ProviderIds) => Promise<string>;
   appendOutput: (text: string) => Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -39,6 +40,7 @@ export const createSelectionAssistantRunner = ({
     };
     publish({});
 
+    const ids: ProviderIds = {};
     const completion = Promise.resolve().then(async () => {
       try {
         entry = { ...entry, inputText: inputText === undefined ? (await readSelectedText()).trim() : entry.inputText };
@@ -48,9 +50,9 @@ export const createSelectionAssistantRunner = ({
         signal.throwIfAborted();
         const outputText = await generate(entry.inputText, (text) => {
           if (!signal.aborted) publish({ outputText: text, status: 'streaming' });
-        }, signal);
+        }, signal, ids);
         signal.throwIfAborted();
-        publish({ outputText, status: 'complete' });
+        publish({ ...ids, outputText, status: 'complete' });
         try {
           await appendOutput(outputText);
         } catch (error) {
@@ -61,7 +63,7 @@ export const createSelectionAssistantRunner = ({
           ? error : new Error('The selection assistant could not generate a response.');
         if (!signal.aborted) onError(safeError);
         publish({
-          status: 'error', outputText: '',
+          ...ids, status: 'error', outputText: '',
           errorMessage: signal.aborted ? 'Learning cancelled.' : safeError.message,
         });
       } finally {

@@ -19,17 +19,23 @@ test('web service signs vocabulary scenes, authenticates cached GIFs and never s
     assert.ok(init.headers.authorization === 'Bearer ' + key);
     if (url === openAIBase + '/models/gpt-image-2.6-sunburst') return Response.json({});
     const input = JSON.parse(init.body);
-    if (url === openAIBase + '/responses') {
+    assert.equal(url, openAIBase + '/responses');
+    assert.equal(input.store, true);
+    if (!input.tools) {
       const result = input.input.endsWith('.') ? fixtures.sentence() :
         { ...fixtures.word(), kind: 'phrase', headword: input.input, examples: ['We can get rid of the clutter.'] };
       const delta = { type: 'response.output_text.delta', delta: JSON.stringify(result) };
-      return new Response('data: ' + JSON.stringify(delta) + '\n\ndata: {"type":"response.completed"}\n\n');
+      return new Response('data: ' + JSON.stringify(delta) + '\n\ndata: {"type":"response.completed","response":{"id":"resp_text"}}\n\n');
     }
-    assert.equal(url, openAIBase + '/images/generations');
-    assert.equal(input.output_format, 'gif');
-    assert.equal(input.frame_count, 6);
+    assert.equal(input.model, 'fixture');
+    assert.equal(input.max_tool_calls, 1);
+    assert.equal(input.tools[0].model, 'gpt-image-2.6-sunburst');
+    assert.equal(input.tools[0].output_format, 'gif');
+    assert.equal(input.tools[0].frame_count, 6);
     calls++;
-    return Response.json({ data: [{ b64_json: fixtures.gif().toString('base64') }] });
+    return Response.json({ status: 'completed', id: 'resp_gif', output: [
+      { type: 'image_generation_call', status: 'completed', result: fixtures.gif().toString('base64') },
+    ] }, { headers: { 'x-request-id': 'req_gif' } });
   };
   const app = await createWebService(config, transport);
   t.after(() => app.close());
@@ -47,6 +53,9 @@ test('web service signs vocabulary scenes, authenticates cached GIFs and never s
   const phrase = await learn('get rid of');
   const image = async () => (await events('/learn/images/run', phrase.image))[0];
   const result = await image();
+  assert.equal(phrase.responseId, 'resp_text');
+  assert.equal(result.responseId, 'resp_gif');
+  assert.equal(result.requestId, 'req_gif');
   assert.equal(result.frames, 2);
   assert.equal((await image()).id, result.id);
   const media = '/learn/images/' + result.id + '.gif';

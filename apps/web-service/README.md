@@ -22,6 +22,17 @@ This is a separate Node 24 process for the authenticated CyberFish Site. Run it 
 | `FISH_WEB_COMMANDS` | Comma-separated subset of the exact operation names below. No wildcard or default |
 | `FISH_WEB_COMMAND_BASE` | Optional trusted HTTPS API base for the Qwen checks, including any version prefix |
 
+Learning sends `store: true` for new lessons and newly generated memory GIFs.
+Open [Platform Logs → Responses](https://platform.openai.com/logs)
+in the organization and project of the key used on that device or web account.
+Each new GIF uses a separate response with the configured text model and one
+forced `image_generation` call. The selected image model appears inside that
+call. The outer model can add token charges. Cached GIFs make no new call.
+Old requests are not backfilled. OpenAI can retain prompts, lesson content and
+image output under its [data controls](https://developers.openai.com/api/docs/guides/your-data).
+Zero Data Retention overrides storage. The final SSE status includes validated
+`responseId` and `requestId` values when available. GIF bytes stay out of status events.
+
 Learning uses the official OpenAI Responses API with the user's OpenAI key. The retired FISH_WEB_LEARNING_BASE setting no longer selects a destination. Keys bound to a different provider stay inactive until explicitly replaced or cleared. For XGD only, set a trusted HTTPS command base without credentials, queries or fragments. Missing XGD configuration leaves Learning and local text statistics available. Redirects are rejected. Changing providers requires users to replace keys. Back up the encryption key separately. Loss of that key makes stored settings unreadable.
 
 ## Commands

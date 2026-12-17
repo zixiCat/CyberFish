@@ -141,7 +141,7 @@ export async function createWebService(env, transport = fetch) {
     const settings = await store.read(req.subject);
     if (!settings.learningKey) return deny(reply, 409, 'Open Settings to configure Learning.');
     return stream(req, reply, async (emit, _, signal) => {
-      const result = await renderWordImage({ user: req.subject, key: settings.learningKey,
+      const result = await renderWordImage({ user: req.subject, key: settings.learningKey, model: settings.model,
         settings: settings.images, ticket: req.body, store: imageStore(directory, req.subject), transport, signal });
       emit('image', result);
     });

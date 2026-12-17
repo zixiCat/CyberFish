@@ -69,11 +69,13 @@ before(async () => {
     let body = '';
     for await (const chunk of request) body += chunk;
     if (request.method !== 'POST' || request.url !== '/v1/responses' || providerMode === 'http') {
+      response.setHeader('x-request-id', 'req_http');
       response.writeHead(providerMode === 'http' ? 400 : 404, { 'Content-Type': 'application/json' });
       response.end(JSON.stringify({ error: { message: 'Fixture provider rejected the request', type: 'invalid_request_error' } }));
       return;
     }
     requests.push(JSON.parse(body));
+    response.setHeader('x-request-id', 'req_text');
     response.setHeader('Content-Type', 'text/event-stream');
     let sequence = 0;
     const emit = (type, data = {}) => response.write(`event: ${type}\ndata: ${JSON.stringify({ type, sequence_number: sequence++, ...data })}\n\n`);
@@ -126,7 +128,7 @@ const fixture = (overrides = {}) => {
   const run = createSelectionAssistantRunner({
     config, controller,
     readSelectedText: async () => { captureCount++; return '  selected text  '; },
-    generate: (text, onDelta) => generateSelectionAssistantResponse(config, buildSelectionAssistantPrompts(config.promptFilePath, text), onDelta),
+    generate: (text, onDelta, signal, ids) => generateSelectionAssistantResponse(config, buildSelectionAssistantPrompts(config.promptFilePath, text), onDelta, signal, ids),
     appendOutput: async (text) => { logs.push(text); },
     onError: (error) => errors.push(error),
     ...overrides,
@@ -146,7 +148,9 @@ test('manual multiline text uses the existing prompts, configured model, streami
   assert.equal(new Set(assistant.entries.map((entry) => entry.id)).size, 1);
   assert.equal(requests.at(-1).model, config.model);
   assert.equal(requests.at(-1).stream, true);
-  assert.equal(requests.at(-1).store, false);
+  assert.equal(requests.at(-1).store, true);
+  assert.equal(assistant.entries.at(-1).responseId, 'resp_fixture');
+  assert.equal(assistant.entries.at(-1).requestId, 'req_text');
   assert.deepEqual(requests.at(-1).reasoning, { effort: 'none' });
   assert.equal(requests.at(-1).temperature, undefined);
   assert.equal(requests.at(-1).messages, undefined);
@@ -170,6 +174,7 @@ test('Responses failures, incomplete output and interrupted streams publish erro
       assert.equal(assistant.getSnapshot().entry.status, 'error', mode);
       assert.equal(assistant.getSnapshot().entry.inputText, 'preserve my input');
       assert.match(assistant.getSnapshot().entry.errorMessage, message);
+      assert.equal(assistant.getSnapshot().entry.requestId, mode === 'http' ? 'req_http' : 'req_text');
       assert.deepEqual(assistant.logs, []);
       providerMode = 'success';
       await assistant.run('retry').completion;
@@ -362,9 +367,9 @@ test('Terra sends one request and Fastify delivers a usable row while the provid
   const before = requests.length;
   providerMode = 'paused';
   const assistant = fixture({
-    generate: (text, publish, signal) => generateSelectionAssistantResponse(
+    generate: (text, publish, signal, ids) => generateSelectionAssistantResponse(
       { ...config, model: 'gpt-6.1-terra' }, buildSelectionAssistantPrompts(config.promptFilePath, text),
-      createLessonPreview(text, publish), signal),
+      createLessonPreview(text, publish), signal, ids),
   });
   app.decorate('selectionAssistant', assistant);
   await app.register(routes);
@@ -391,13 +396,15 @@ test('Terra sends one request and Fastify delivers a usable row while the provid
       data += chunk.value;
     }
     assert.match(data, /"status":"complete"/);
+    assert.match(data, /"responseId":"resp_fixture"/);
+    assert.match(data, /"requestId":"req_text"/);
     assert.equal(assistant.logs.length, 1);
     assert.equal(requests.length, before + 1);
     const request = requests.at(-1);
     assert.equal(request.model, 'gpt-6.1-terra');
     assert.deepEqual(request.reasoning, { effort: 'none' });
     assert.deepEqual(request.text, { format: { type: 'text' }, verbosity: 'low' });
-    assert(request.stream && !request.store);
+    assert(request.stream && request.store === true);
   } finally {
     releaseProvider?.();
     providerMode = 'success';

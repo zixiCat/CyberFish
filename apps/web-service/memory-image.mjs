@@ -1,3 +1,4 @@
+import { memoryGifRequest, memoryGifResult, recordProviderIds } from '../../shared/learning/responses.cjs';
 import { imageSettings } from './image-settings.mjs';
 import { inspectGif } from './gif-format.mjs';
 import { openAIBase } from './web-providers.mjs';
@@ -50,23 +51,28 @@ const failure = status => ({
   timeout: 'GIF generation timed out. Check your API usage before retrying.',
 }[status] || 'Could not generate the memory GIF. Check the connection and try again.');
 
-async function generateImage(options, scene, key, transport, signal) {
+async function generateImage(options, scene, key, model, transport, signal, ids) {
   const headers = { authorization: 'Bearer ' + key };
   const access = await transport(openAIBase + '/models/' + options.LEARN_IMAGE_MODEL,
     { headers, signal, redirect: 'manual' });
   await access.body?.cancel();
   if (!access.ok) throw new Error(String(access.status));
-  const res = await transport(openAIBase + '/images/generations', {
-    method: 'POST', signal, redirect: 'manual', headers: { ...headers, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: options.LEARN_IMAGE_MODEL, quality: options.LEARN_IMAGE_QUALITY,
-      size: options.LEARN_IMAGE_SIZE, complexity: options.LEARN_IMAGE_COMPLEXITY,
-      frame_count: Number(options.LEARN_IMAGE_FRAMES), frame_duration_ms: Number(options.LEARN_IMAGE_FRAME_MS),
-      prompt: memoryGifPrompt(scene), n: 1, output_format: 'gif', background: 'opaque', moderation: 'auto' }),
+  const body = memoryGifRequest(model, memoryGifPrompt(scene), {
+    model: options.LEARN_IMAGE_MODEL, quality: options.LEARN_IMAGE_QUALITY,
+    size: options.LEARN_IMAGE_SIZE, complexity: options.LEARN_IMAGE_COMPLEXITY,
+    frame_count: Number(options.LEARN_IMAGE_FRAMES), frame_duration_ms: Number(options.LEARN_IMAGE_FRAME_MS),
   });
+  const res = await transport(openAIBase + '/responses', {
+    method: 'POST', signal, redirect: 'manual', headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  recordProviderIds(ids, res.headers.get('x-request-id'), undefined, key);
   if (!res.ok) { await res.body?.cancel(); throw new Error(String(res.status)); }
   if (Number(res.headers.get('content-length')) > 46 * 1024 * 1024) throw new Error('invalid');
-  const encoded = (await res.json()).data?.[0]?.b64_json;
-  if (typeof encoded !== 'string' || encoded.length > 45 * 1024 * 1024) throw new Error('invalid');
+  const response = await res.json();
+  recordProviderIds(ids, undefined, response?.id, key);
+  const encoded = memoryGifResult(response);
+  if (!encoded) throw new Error('invalid');
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded);
   const bytes = new Uint8Array(Math.ceil(encoded.length * .75));
   let pos = 0;
@@ -77,7 +83,7 @@ async function generateImage(options, scene, key, transport, signal) {
   return bytes.subarray(0, pos);
 }
 
-export async function renderWordImage({ user, key, settings, ticket, store, transport, signal }) {
+export async function renderWordImage({ user, key, model, settings, ticket, store, transport, signal }) {
   const options = imageSettings(settings);
   if (options.LEARN_IMAGE_ENABLED === 'off') return { phase: 'off', message: 'Memory GIFs are switched off in Settings.' };
   const data = ticket?.data;
@@ -88,16 +94,17 @@ export async function renderWordImage({ user, key, settings, ticket, store, tran
   const id = await hash([user, options, headword.toLowerCase(), simple.toLowerCase()]);
   if (busyImages.has(id) || busyImages.size >= 2)
     return { phase: 'error', message: 'A memory GIF is already generating. Try again after it finishes.' };
+  const ids = {};
   busyImages.add(id);
   try {
     const cached = await store.get(id);
-    const bytes = cached || await generateImage(options, { headword, simple, scene }, key, transport, signal);
+    const bytes = cached || await generateImage(options, { headword, simple, scene }, key, model, transport, signal, ids);
     const { preview, ...meta } = inspectGif(bytes);
     if (!cached) {
       try { await store.put(id, bytes, preview); } catch { throw new Error('storage'); }
     }
-    return { phase: 'complete', id, ...meta };
+    return { phase: 'complete', id, ...meta, ...ids };
   } catch (error) {
-    return { phase: 'error', message: failure(signal.aborted ? 'timeout' : error.message) };
+    return { phase: 'error', ...ids, message: failure(signal.aborted ? 'timeout' : error.message) };
   } finally { busyImages.delete(id); }
 }

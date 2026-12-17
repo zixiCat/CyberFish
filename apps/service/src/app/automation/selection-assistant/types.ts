@@ -1,4 +1,6 @@
-export type SelectionAssistantEntry = {
+import type { ProviderIds } from '../../services/learning/responses';
+
+export type SelectionAssistantEntry = ProviderIds & {
   id: string;
   createdAt: string;
   status: 'loading' | 'streaming' | 'complete' | 'error';
