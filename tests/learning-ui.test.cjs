@@ -38,7 +38,10 @@ function resultFixture(result = word(), options = {}) {
       if (name === 'antd') return { Button: 'Button', message: { useMessage: () => [{ success() { feedback.push('success'); }, error() { feedback.push('error'); } }, null] } };
       if (name === './word-parts') return partsModule;
       if (name === './use-result-copy') return copyHook;
-      if (name.endsWith('/use-speech-playback')) return { useSpeechPlayback: () => ({ speak(text) { spoken = text; }, activeText: null, loading: false }) };
+      if (name.endsWith('/use-speech-playback')) return { useSpeechPlayback: (_id, _error, preload) => {
+        options.onPreload?.(preload);
+        return { speak(text) { spoken = text; }, activeText: null, loading: false };
+      } };
       if (name.endsWith('/speech-playback-button')) return { SpeechPlaybackButton: 'SpeechPlaybackButton' };
       if (name === './memory-gif') return { MemoryGif: 'MemoryGif' };
       throw new Error('Unexpected import: ' + name);
@@ -399,5 +402,24 @@ test('grammar labels expand accessibly and copy separately from pronunciation an
       nodes(tree).find(node => node.type === 'SpeechPlaybackButton').props.onClick();
       assert.equal(fixture.spoken(), 'open');
     }
+  }
+});
+
+test('sentences skip the pronunciation row and audio preload while vocabulary keeps both', () => {
+  for (const [lesson, expected] of [
+    [{ ...sentence(), ipa: '/stale/' }, undefined],
+    [word(), 'reinforce'],
+    [{ ...word(), kind: 'phrase', headword: 'take care of', ipa: null }, 'take care of'],
+  ]) {
+    let prepared;
+    const fixture = resultFixture(lesson, { onPreload: value => { prepared = value; } });
+    const tree = fixture.render();
+    assert.equal(prepared, expected);
+    const speaker = nodes(tree).find(node => node.type === 'SpeechPlaybackButton');
+    assert.equal(Boolean(speaker), Boolean(expected));
+    if (speaker) speaker.props.onClick();
+    else assert.equal(copyTarget(tree, 'IPA'), undefined);
+    assert.equal(fixture.spoken(), expected);
+    assert.ok(copyTarget(tree, 'suggestion'));
   }
 });

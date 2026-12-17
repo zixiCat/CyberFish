@@ -15,8 +15,9 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const [feedback, holder] = message.useMessage();
   const complete = 'chinese' in result;
   const vocabulary = result.kind === 'word' || result.kind === 'phrase';
+  const showPronunciation = result.kind !== 'sentence';
   const spoken = vocabulary ? result.headword : result.suggestion;
-  const audio = useSpeechPlayback(entryId, error => { void feedback.error(error); }, complete ? spoken : undefined);
+  const audio = useSpeechPlayback(entryId, error => { void feedback.error(error); }, complete && showPronunciation ? spoken : undefined);
   const copyText = useResultCopy(async text => {
     try { await navigator.clipboard.writeText(text); void feedback.success('Copied to clipboard'); }
     catch { void feedback.error('Could not copy to clipboard'); }
@@ -41,7 +42,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
       {holder}
       <div className="flex min-w-0 flex-col gap-2.5">
         <h2 className="m-0 text-xl font-semibold wrap-anywhere">{result.headword}</h2>
-        <div className="flex flex-wrap items-center gap-2.5">
+        {showPronunciation && <div className="flex flex-wrap items-center gap-2.5">
           {result.partsOfSpeech.map(part => (
             <span key={part} className="rounded-sm bg-(--app-code-bg) px-1.25 text-sm font-medium">
               <span {...copyText('part of speech', part)} aria-label={partNames[part]}>{part}</span>
@@ -49,7 +50,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           ))}
           {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
           {result.ipa && <span {...copyText('IPA', result.ipa)}>{result.ipa}</span>}
-        </div>
+        </div>}
         {!/\p{Script=Han}/u.test(input) && row('Original', input)}
         {row('Corrected', result.correction ?? 'No correction needed.')}
         {row('Suggestion', result.suggestion)}

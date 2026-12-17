@@ -2,7 +2,7 @@
 
 Learning replaces the separate Assistant and Translation surfaces with one input and
 one result. Words get IPA, copy/audio controls and memory clues. Sentences get
-correction and alternative wording in the same layout. Correct words do not need
+correction and alternative wording without a speaker button or audio preload. Correct words do not need
 corrections; the English dictionaries additionally protect recognized words from
 unnecessary correction suggestions. Etymology or Mnemonic follows Explanation and shares a
 line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
