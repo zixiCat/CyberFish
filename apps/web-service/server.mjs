@@ -1,3 +1,4 @@
+import { loopingGif } from '../../shared/learning/gif-loop.cjs';
 import { gifRoute, renderWordImage } from './memory-image.mjs';
 import { imageStore } from './image-store.mjs';
 import Fastify from 'fastify';
@@ -150,7 +151,7 @@ export async function createWebService(env, transport = fetch) {
     const match = gifRoute.exec('/api' + req.url);
     const bytes = match && await imageStore(directory, req.subject).get(match[1], !!match[2]);
     if (!bytes) return deny(reply, 404, 'Image not found.');
-    return reply.type('image/gif').header('x-content-type-options', 'nosniff').send(bytes);
+    return reply.type('image/gif').header('x-content-type-options', 'nosniff').send(match[2] ? bytes : loopingGif(bytes));
   });
   return app;
 }

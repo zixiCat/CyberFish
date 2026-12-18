@@ -10,6 +10,7 @@ require.extensions['.ts'] = (module, filename) => module._compile(transformSync(
 const { word, sentence, gif } = require('./fixtures/learning.cjs');
 const { parseLearningResult, learningInstructions } = require('../apps/service/src/app/services/learning/learning-result.ts');
 const { readLearningImageOptions } = require('../apps/service/src/app/services/learning/image-options.ts');
+const { loopingGif } = require('../shared/learning/gif-loop.cjs');
 const { inspectLearningGif } = require('../apps/service/src/app/services/learning/gif.ts');
 const { createLearningImageJobs } = require('../apps/service/src/app/services/learning/image-jobs.ts');
 const { readLearningResult, readLessonPreview } = require('../apps/web/src/app/features/learn/learning-result.ts');
@@ -372,6 +373,25 @@ test('reviewed etymology agrees between server and legacy client; opaque words a
     assert.equal(result.mnemonic, null);
     assert.equal(result.remember, undefined);
   }
+});
+
+test('loop metadata changes preserve frames, delays, unrelated extensions and stored bytes', () => {
+  const original = gif();
+  const comment = Buffer.from('21fe0b4e45545343415045322e3000', 'hex');
+  const loop = Buffer.from('21ff0b4e45545343415045322e300301000000', 'hex');
+  const animation = count => {
+    const extension = Buffer.from(loop);
+    extension.writeUInt16LE(count, 16);
+    return Buffer.concat([original.subarray(0, 19), comment, extension, original.subarray(19)]);
+  };
+  const infinite = animation(0);
+  assert.equal(loopingGif(infinite), infinite);
+  const finite = animation(513);
+  assert.deepEqual(Buffer.from(loopingGif(finite)), infinite);
+  assert.deepEqual(finite, animation(513));
+  const added = Buffer.from(loopingGif(original));
+  assert.deepEqual(added, Buffer.concat([original.subarray(0, 19), loop, original.subarray(19)]));
+  assert.deepEqual(inspectLearningGif(added), inspectLearningGif(original));
 });
 
 test('identical concurrent word/meaning requests share one job and completed GIFs survive service recreation', async () => {

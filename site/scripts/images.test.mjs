@@ -46,6 +46,9 @@ for (const input of ['monopoly', 'reinforce', 'get rid of', 'take care of', 'in 
   assert.equal(gif.headers.get('content-type'), 'image/gif');
   const bytes = new Uint8Array(await gif.arrayBuffer());
   const preview = new Uint8Array(await (await request(path + '.preview.gif')).arrayBuffer());
+  const loop = Buffer.from('21ff0b4e45545343415045322e300301000000', 'hex');
+  assert.ok(Buffer.from(bytes).includes(loop), 'cached media loops indefinitely');
+  assert.equal(Buffer.from(preview).includes(loop), false);
   assert.deepEqual(inspectGif(bytes).preview, preview);
   assert.throws(() => inspectGif(preview), /still/);
 }

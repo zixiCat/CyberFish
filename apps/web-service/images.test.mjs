@@ -59,7 +59,7 @@ test('web service signs vocabulary scenes, authenticates cached GIFs and never s
   assert.equal(result.frames, 2);
   assert.equal((await image()).id, result.id);
   const media = '/learn/images/' + result.id + '.gif';
-  assert.deepEqual((await get(media)).rawPayload, fixtures.gif());
+  assert.deepEqual((await get(media)).rawPayload, fixtures.loopingGifFixture());
   assert.equal((await get(media, {})).statusCode, 401);
   assert.equal((await get(media, { ...headers, 'x-fish-subject': random() })).statusCode, 404);
   const full = await learn('I want to get rid of these old clothes.');

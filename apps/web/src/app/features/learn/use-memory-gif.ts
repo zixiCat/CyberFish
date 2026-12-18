@@ -41,7 +41,8 @@ export function useMemoryGif(entryId: string) {
             const url = mediaUrl(next.url), previewUrl = mediaUrl(next.previewUrl);
             if (next.phase === 'complete' && (!url || !previewUrl || next.frames < 2)) throw new Error();
             settled = next.phase !== 'loading';
-            publish({ ...next, url, previewUrl });
+            // Bypass older day-long browser cache entries with finite loop counts.
+            publish({ ...next, url: url && url + '?loop=0', previewUrl });
           } catch { settled = true; publish({ phase: 'error', message: 'The service returned an invalid animation result.' }); source?.close(); }
         });
         source.addEventListener('error', () => {

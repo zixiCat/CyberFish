@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { transformSync } = require('esbuild');
 require.extensions['.ts'] = (module, filename) => module._compile(transformSync(readFileSync(filename, 'utf8'), { loader: 'ts', format: 'cjs' }).code, filename);
-const { word, gif } = require('./fixtures/learning.cjs');
+const { word, gif, loopingGifFixture } = require('./fixtures/learning.cjs');
 const { readLearningImageOptions } = require('../apps/service/src/app/services/learning/image-options.ts');
 const { checkImageAccess, generateMemoryGif } = require('../apps/service/src/app/services/learning/image-provider.ts');
 
@@ -116,8 +116,8 @@ test('the app route checks local ownership/current entry and streams one cached 
     assert.ok(!response.body.includes(bytes.toString('base64')));
     assert.equal(final.width, 1); assert.equal(final.height, 1);
     assert.equal(final.durationMs, 500);
-    assert.equal((await request({ url: final.url })).headers['content-type'], 'image/gif');
-    assert.deepEqual((await request({ url: final.url })).rawPayload, bytes);
+    assert.equal((await request({ url: final.url + '?loop=0' })).headers['content-type'], 'image/gif');
+    assert.deepEqual((await request({ url: final.url })).rawPayload, loopingGifFixture());
     assert.equal((await request({ url: final.previewUrl })).statusCode, 200);
     await run(entry.id); assert.equal(calls, 1);
     const phrase = { ...word(), kind: 'phrase', headword: 'get rid of', examples: ['Get rid of those old clothes.'] };

@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { Type } from '@sinclair/typebox';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { FastifyInstance } from 'fastify';
+// eslint-disable-next-line @nx/enforce-module-boundaries
+import { loopingGif } from '../../../../../shared/learning/gif-loop.cjs';
 import { readSelectionAssistantConfig } from '../automation/selection-assistant/config';
 import { closeSseStream, openSseStream, writeSseEvent } from '../services/commands/sse';
 import { isLocalRequest } from '../services/local-request';
@@ -62,12 +64,13 @@ export default async function (fastify: FastifyInstance) {
   });
   routes.get('/learn/images/:key', {
     onRequest: local,
-    schema: { params: Type.Object({ key: Type.String({ pattern: '^[a-f0-9]{64}(?:\\.preview)?\\.gif$' }) }), response: { 200: Type.Unsafe<Buffer>({ type: 'string', format: 'binary' }) } },
+    schema: { params: Type.Object({ key: Type.String({ pattern: '^[a-f0-9]{64}(?:\\.preview)?\\.gif$' }) }), response: { 200: Type.Unsafe<Uint8Array>({ type: 'string', format: 'binary' }) } },
   }, async (request, reply) => {
-    const bytes = await jobs.read(request.params.key.slice(0, 64), request.params.key.endsWith('.preview.gif'));
+    const preview = request.params.key.endsWith('.preview.gif');
+    const bytes = await jobs.read(request.params.key.slice(0, 64), preview);
     if (!bytes) return reply.notFound('Memory GIF is unavailable. Generate it again.');
     reply.type('image/gif').header('Cache-Control', 'private, max-age=86400').header('X-Content-Type-Options', 'nosniff');
-    return bytes;
+    return preview ? bytes : loopingGif(bytes);
   });
   fastify.addHook('onClose', jobs.close);
 }

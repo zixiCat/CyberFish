@@ -6,7 +6,8 @@ async function imageResponse(request, env, path, user, key, model, settings, tic
   if (match) {
     const image = await bucket.get(prefix + match[1] + (match[2] || '') + '.gif');
     if (!image) return json('Image not found.', 404);
-    return new Response(image.body || await image.arrayBuffer(), { headers: {
+    const body = match[2] ? image.body || await image.arrayBuffer() : loopingGif(new Uint8Array(await image.arrayBuffer()));
+    return new Response(body, { headers: {
       'content-type': 'image/gif', 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
     } });
   }

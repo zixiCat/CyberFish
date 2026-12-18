@@ -46,7 +46,7 @@ for (const name of ['gif-format', 'image-settings', 'web-operations', 'web-provi
 for (const name of ['parts-of-speech', 'responses']) {
   files.set('worker/' + name + '.cjs', read('shared/learning/' + name + '.cjs'));
 }
-for (const name of ['lesson-preview', 'word-parts']) {
+for (const name of ['gif-loop', 'lesson-preview', 'word-parts']) {
   // These helpers are concatenated into the Worker and browser bundle.
   const code = read('shared/learning/' + name + '.cjs')
     .replace(/^const .* = require\(.*$/gm, '').replace(/^module.exports = .*$/gm, '')

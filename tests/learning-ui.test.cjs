@@ -365,6 +365,7 @@ test('stale capability responses and stale SSE animation results cannot replace 
   f.streams[0].emit('state', complete); assert.equal(f.state().phase, 'loading');
   f.requests[2].resolve(access); await tick();
   f.streams[1].emit('state', complete); assert.equal(f.state().phase, 'complete');
+  assert.equal(f.state().url, '/api' + complete.url + '?loop=0');
   const count = f.requests.length;
   f.render('third'); assert.equal(f.requests.length, count, 'rerenders do not request new generations');
   f.cleanup();
@@ -382,15 +383,16 @@ test('unavailable accounts and failed streams remain quiet until an explicit ret
   f.cleanup();
 });
 
-test('GIF playback stops within four seconds and reduced motion uses the true preview without removed controls', () => {
+test('GIF playback stays animated until reduced motion is enabled and broken images allow retry', () => {
   let state, mediaListener, effectIndex, visibilityListener;
-  const effects = [], pending = [], timers = new Map(), delays = [];
+  const effects = [], pending = [], timers = [];
+  let retries = 0;
   let imageState = { ...complete, width: 1, height: 1, durationMs: 1800 };
   const media = { matches: false, addEventListener: (_name, callback) => { mediaListener = callback; }, removeEventListener: () => { mediaListener = undefined; } };
   const setState = update => { state = { ...state, ...update }; };
   const component = load(compiled('memory-gif.tsx'), {
     window: { IntersectionObserver: class { constructor(callback) { visibilityListener = callback; } observe() {} disconnect() {} },
-      matchMedia: () => media, setTimeout: (callback, delay) => { assert.ok(delay <= 4000); delays.push(delay); timers.set(1, callback); return 1; }, clearTimeout: id => timers.delete(id) },
+      matchMedia: () => media, setTimeout: callback => timers.push(callback) },
     require: name => {
       if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) };
       if (name === 'react') return { useRef: () => ({ current: {} }), useEffect: (effect, dependencies) => {
@@ -403,7 +405,7 @@ test('GIF playback stops within four seconds and reduced motion uses the true pr
       if (name === 'motion/react') return { useReducedMotion: () => false };
       if (name === 'antd') return { Button: 'Button' };
       if (name === 'lucide-react') return { RefreshCw: 'RefreshCw' };
-      if (name === './use-memory-gif') return { useMemoryGif: () => ({ ...imageState, retry() {} }) };
+      if (name === './use-memory-gif') return { useMemoryGif: () => ({ ...imageState, retry() { retries++; } }) };
       throw new Error(name);
     },
   });
@@ -415,20 +417,26 @@ test('GIF playback stops within four seconds and reduced motion uses the true pr
   assert.equal(image().props.src, complete.url);
   assert.equal(image().props.width, 1); assert.equal(image().props.height, 1);
   assert.equal(nodes(tree).filter(node => node.type === 'Button' || node.type === 'figcaption').length, 0);
-  assert.equal(timers.size, 0, 'playback bound starts only after the GIF loads');
-  image().props.onLoad(); tree = render();
-  assert.equal(delays.at(-1), 3600, 'play two complete short loops when timing is known');
-  timers.get(1)(); tree = render();
-  assert.equal(image().props.src, complete.previewUrl);
-  assert.match(image().props.alt, /First frame/);
-  imageState = { ...imageState, durationMs: undefined, url: complete.url + '-next' }; tree = render();
-  assert.equal(image().props.src, imageState.url);
-  image().props.onLoad(); tree = render();
-  assert.equal(delays.at(-1), 4000, 'older metadata still has a bounded playback fallback');
+  for (const durationMs of [1800, undefined]) {
+    imageState = { ...imageState, durationMs, url: complete.url + '-' + durationMs };
+    tree = render();
+    image().props.onLoad?.(); tree = render();
+    timers.splice(0).forEach(run => run()); tree = render();
+    assert.equal(image().props.src, imageState.url, 'keep the same animation after all playback timers');
+  }
   media.matches = true; mediaListener(); tree = render();
   assert.equal(image().props.src, complete.previewUrl);
+  assert.match(image().props.alt, /First frame/);
   assert.equal(nodes(tree).filter(node => node.type === 'Button').length, 0);
   media.matches = false; mediaListener(); tree = render();
+  assert.equal(image().props.src, imageState.url);
+  image().props.onError(); tree = render();
+  assert.equal(image(), undefined);
+  assert.match(plain(tree), /could not be loaded/);
+  assert.equal(retries, 0);
+  nodes(tree).find(node => node.type === 'Button').props.onClick();
+  assert.equal(retries, 1);
+  tree = render();
   assert.equal(image().props.src, imageState.url);
   effects.forEach(effect => effect.cleanup?.()); assert.equal(mediaListener, undefined);
 });

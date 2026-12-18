@@ -27,7 +27,7 @@ const shared = grammar + '\n' + ['word-parts','result'].map(name => read('worker
 const webModules = ['web-providers','web-operations','image-settings','gif-format','memory-image'].map(name =>
   read('worker/' + name + '.mjs').replace(/^import .*$/gm, '').replace(/^export /gm, '')).join('\n');
 const responseHelpers = read('worker/responses.cjs').replace(/^module.exports = .*$/m, '');
-const backend = responseHelpers + '\n' + webModules + '\n' + ['lesson-preview','prompt','connection','provider','learning','images','speech','hosted','index'].map(name => read('worker/' + name + '.js')).join('\n');
+const backend = responseHelpers + '\n' + webModules + '\n' + ['gif-loop','lesson-preview','prompt','connection','provider','learning','images','speech','hosted','index'].map(name => read('worker/' + name + '.js')).join('\n');
 const styles = '\n' + read('client/workspace.css') + '\n' + read('client/learning.css');
 const workspace = `
 const React=r,h=r.createElement,useSetState=Ms,Button=oh,Input=rh,Modal=lI,Checkbox=kO,SSE=ZC,

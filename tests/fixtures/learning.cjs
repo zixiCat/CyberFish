@@ -17,4 +17,9 @@ const gif = () => {
   const frame = pixel => Buffer.from([0x21, 0xf9, 4, 0, 25, 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, pixel ? 0x4c : 0x44, 1, 0]);
   return Buffer.concat([header, frame(0), frame(1), Buffer.from([0x3b])]);
 };
-module.exports = { word, sentence, gif };
+const loopingGifFixture = () => {
+  const bytes = gif();
+  const loop = Buffer.from('21ff0b4e45545343415045322e300301000000', 'hex');
+  return Buffer.concat([bytes.subarray(0, 19), loop, bytes.subarray(19)]);
+};
+module.exports = { word, sentence, gif, loopingGifFixture };

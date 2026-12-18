@@ -10,7 +10,7 @@ export function MemoryGif({ entryId, word }: MemoryGifProps) {
   const image = useMemoryGif(entryId);
   const figureRef = useRef<HTMLElement>(null);
   const initialReduced = Boolean(useReducedMotion());
-  const [{ reduced, broken, seen, loadedUrl, finishedUrl }, setState] = useSetState({ reduced: initialReduced, broken: false, seen: false, loadedUrl: '', finishedUrl: '' });
+  const [{ reduced, broken, seen }, setState] = useSetState({ reduced: initialReduced, broken: false, seen: false });
   useEffect(() => {
     if (!figureRef.current) return;
     if (!window.IntersectionObserver) { setState({ seen: true }); return; }
@@ -26,24 +26,17 @@ export function MemoryGif({ entryId, word }: MemoryGifProps) {
     update(); preference.addEventListener('change', update);
     return () => preference.removeEventListener('change', update);
   }, [setState]);
-  // Brief playback needs no persistent moving-content control. Reduced motion is static immediately.
-  useEffect(() => {
-    if (image.phase !== 'complete' || !image.url || loadedUrl !== image.url || reduced || broken || finishedUrl === image.url) return;
-    const duration = image.durationMs && image.durationMs > 0 ? Math.min(4000, image.durationMs * 2) : 4000;
-    const timer = window.setTimeout(() => setState({ finishedUrl: image.url }), duration);
-    return () => window.clearTimeout(timer);
-  }, [image.phase, image.url, image.durationMs, loadedUrl, reduced, broken, finishedUrl, setState]);
-  const paused = reduced || !seen || (!!image.url && finishedUrl === image.url);
+  const paused = reduced || !seen;
   const failed = image.phase === 'error' || broken;
   return (
     <figure ref={figureRef} className="m-0 flex w-full max-w-65 flex-col gap-2.5 rounded-lg border border-(--app-border) p-2.5" aria-label={`Memory animation for ${word}`}>
       {image.phase === 'complete' && !broken ? <img className="block h-auto max-w-full self-start rounded" width={image.width} height={image.height}
         src={paused ? image.previewUrl : image.url} alt={`${paused ? 'First frame of memory animation' : 'Memory animation'} for ${word}`}
-        onLoad={() => { if (!paused) setState({ loadedUrl: image.url }); }} onError={() => setState({ broken: true })} />
+        onError={() => setState({ broken: true })} />
         : <div className={`flex ${image.phase === 'loading' ? 'aspect-square' : 'min-h-20'} items-center justify-center p-2.5 text-sm text-(--app-text-secondary)`} role="status">
           {broken ? 'The generated GIF could not be loaded.' : image.message}
         </div>}
-      {failed && <Button size="small" icon={<RefreshCw size={14} />} onClick={() => { setState({ broken: false, loadedUrl: '', finishedUrl: '' }); image.retry(); }}>Retry memory GIF</Button>}
+      {failed && <Button size="small" icon={<RefreshCw size={14} />} onClick={() => { setState({ broken: false }); image.retry(); }}>Retry memory GIF</Button>}
     </figure>
   );
 }

@@ -128,11 +128,11 @@ Actual bytes must be a multi-frame GIF with differing frame data. A still image,
 truncated response or invalid media is an error, never labeled an animation.
 The complete GIF block follows all result content, including concealed/revealed
 translations. Successful media has no visible caption or pause button. Normal
-playback begins when the GIF first enters view and stops automatically within
-four seconds after loading; reduced motion
-uses the original first frame immediately, including its palette and graphic
-control. Accessible image text distinguishes the first frame. Original animation
-bytes are stored and served unchanged: no resizing, re-encoding or quantization.
+playback begins when the GIF first enters view and loops indefinitely.
+Reduced motion uses the original first frame immediately, including its palette and graphic
+control. Accessible image text distinguishes the first frame. Cached originals remain intact.
+The service sets an infinite loop count on delivery when needed, preserving
+frame delays, compressed pixels and palettes without re-encoding.
 Display preserves aspect ratio, caps width, and never stretches tiny source
 images up to 240px. There is no pet-animation or panning-still substitute.
 

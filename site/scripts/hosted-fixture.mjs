@@ -37,8 +37,10 @@ export function hostedFixture() {
       calls.push(payload);
       if (payload.input.includes('mock-gif-failure') && calls.filter(c => c.input.includes('mock-gif-failure')).length === 1)
         return new Response(null, { status: 403 });
-      const bytes = Buffer.from('47494638396101000100800000000000ffffff21ff0b4e45545343415045322e300301000000' +
-        '21f90400140000002c000000000100010000020244010021f90400140000002c00000000010001000002024c01003b', 'hex');
+      // Visible teal and purple frames, 200 ms each. The provider requests only one repeat.
+      const bytes = Buffer.from('47494638396120002000800000009e88af52ec21ff0b4e45545343415045322e300301010000' +
+        '21f90400140000002c000000002000200000021e848fa9cbed0fa39cb4da8bb3debcfb0f86e24896e689a6eacab6ee0b9b0500' +
+        '21f90400140000002c000000002000200000021e8c8fa9cbed0fa39cb4da8bb3debcfb0f86e24896e689a6eacab6ee0b9b05003b', 'hex');
       return Response.json({ status: 'completed', id: 'resp_gif', output: [
         { type: 'image_generation_call', status: 'completed', result: bytes.toString('base64') },
       ] }, { headers: { 'x-request-id': 'req_gif' } });
