@@ -140,7 +140,6 @@ function HostedSpeech({ text, notify }) {
     player.current ??= createReadout(window.AudioContext || window.webkitAudioContext, SSE, update, msg => notify.error(msg));
     player.current.toggle(text);
   }
-  return h(React.Fragment, null, h(VoiceButton, { ...state, available: true,
-    label: 'Read ' + text + ' aloud with AI voice', onClick: speak }),
-    h('span', { className: 'fish-label' }, 'AI voice'));
+  return h(VoiceButton, { ...state, available: true,
+    label: 'Read ' + text + ' aloud with AI voice', onClick: speak });
 }

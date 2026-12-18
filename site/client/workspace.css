@@ -36,6 +36,9 @@
 .fish-content .text-composer-toolbar .pointer-events-none{display:flex;align-items:center;gap:10px;right:0;top:0;height:32px;overflow:hidden}
 .fish-content .text-composer-toolbar svg{flex-shrink:0}
 .fish-content .text-composer-toolbar textarea.ant-input{padding-left:26px!important;line-height:22px!important;overflow-wrap:anywhere}
+.fish-content .text-composer-toolbar .fish-learning-input textarea.ant-input{padding-right:40px!important}
+.fish-learning-input .fish-learning-clear.ant-btn{position:absolute;top:0;right:0;visibility:hidden;width:32px;height:32px}
+.fish-learning-input:focus-within .fish-learning-clear.ant-btn{visibility:visible}
 .fish-placeholder{font-size:14px;line-height:22px;color:color-mix(in srgb,var(--app-text) 42%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .fish-actions .ant-input-affix-wrapper{min-width:0;flex:1;padding:0}
 .fish-actions .ant-input-prefix{margin-inline-end:10px}

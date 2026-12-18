@@ -22,7 +22,7 @@ export function LearnPanel({ onEntry, ref }: LearnPanelProps) {
   const result = feed.entry?.status === 'streaming' ? readLessonPreview(feed.entry.outputText)
     : feed.entry?.status === 'complete' ? readLearningResult(feed.entry.outputText) : null;
   return <section className="panel" aria-label="Learning">
-    <TextComposer layout="toolbar" inputPrefix={<BookOpen size={16} />} id="selection-assistant-input" label="Word, phrase or sentence" placeholder="A word, phrase or sentence…"
+    <TextComposer layout="toolbar" inlineClear inputPrefix={<BookOpen size={16} />} id="selection-assistant-input" label="Word, phrase or sentence" placeholder="A word, phrase or sentence…"
       value={text} onValueChange={value => setState({ text: value })} onSubmit={() => { feed.submitText(text); }}
       isBusy={busy} onStop={feed.stop} actionLabel="Learn" autoSize={{ minRows: 1, maxRows: 10 }} maxLength={4000} />
     <div className="flex flex-col gap-5 p-5">

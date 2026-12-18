@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { LoadingIndicator } from './loading-indicator';
 import { SubmitTextArea, textSubmitHint, type SubmitTextAreaProps } from './submit-text-area';
@@ -12,11 +13,12 @@ interface TextComposerProps extends Omit<SubmitTextAreaProps, 'variant' | 'class
   className?: string;
   layout?: 'stacked' | 'toolbar';
   inputPrefix?: ReactNode;
+  inlineClear?: boolean;
 }
 
 export const TextComposer = ({
   id, label, actionLabel, onStop, isBusy = false, className = '', layout = 'stacked', inputPrefix,
-  value, onValueChange, onSubmit, disabled, readOnly, allowClear, ...textAreaProps
+  value, onValueChange, onSubmit, disabled, readOnly, allowClear, inlineClear = false, ...textAreaProps
 }: TextComposerProps) => {
   const helpId = `${id}-help`;
   const toolbar = layout === 'toolbar';
@@ -29,7 +31,7 @@ export const TextComposer = ({
       onSubmit={(event) => { event.preventDefault(); submit(); }}
     >
       <label htmlFor={id} className="sr-only">{label}</label>
-      <div className={toolbar ? 'relative min-w-0 flex-[1_1_160px]' : 'relative'}>
+      <div className={toolbar ? 'relative min-w-0 flex-[1_1_160px]' + (inlineClear ? ' group/learning' : '') : 'relative'}>
         {inputPrefix && <span aria-hidden="true" className="pointer-events-none absolute top-2 left-0 text-(--app-text-secondary)">{inputPrefix}</span>}
         <SubmitTextArea
           {...textAreaProps}
@@ -40,7 +42,7 @@ export const TextComposer = ({
           allowClear={false}
           variant="borderless"
           classNames={toolbar
-            ? { textarea: `px-0! py-[5px]! ${inputPrefix ? 'pl-[26px]!' : ''}` }
+            ? { textarea: `px-0! py-[5px]! ${inputPrefix ? 'pl-[26px]!' : ''} ${inlineClear ? 'pr-10!' : ''}` }
             : { root: 'rounded-none!', textarea: 'px-5! py-2.5!' }}
           aria-describedby={helpId}
           aria-keyshortcuts="Alt+I"
@@ -48,6 +50,14 @@ export const TextComposer = ({
           onValueChange={onValueChange}
           submitDisabled={blocked}
         />
+        {inlineClear && value && !disabled && !readOnly && (
+          <Button htmlType="button" type="text" icon={<X size={16} />} aria-label="Clear Learning input"
+            className="invisible absolute! top-0 right-0 size-8! group-focus-within/learning:visible"
+            onMouseDown={event => event.preventDefault()} onClick={() => {
+              onValueChange('');
+              document.getElementById(id)?.focus();
+            }} />
+        )}
       </div>
       <div className={toolbar ? 'ml-auto flex flex-wrap items-center justify-end gap-2.5' : 'flex flex-wrap items-center justify-end gap-5 px-5 py-2.5'}>
         <span id={helpId} className="sr-only">{textSubmitHint}</span>
