@@ -1,6 +1,6 @@
 {
   "name": "@cyber-fish/web",
-  "version": "2.3.21",
+  "version": "2.3.22",
   "private": true,
   "nx": {
     "targets": {
