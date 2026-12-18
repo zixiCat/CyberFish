@@ -15,7 +15,7 @@ CyberFish is a small Nx workspace with:
 - a Fastify service that discovers runnable script commands and streams output over Server-Sent Events
 - a React web app that lets you filter, run, and watch those commands in a terminal-style UI
 - a global shortcut selection speaker that captures selected text and streams OpenAI speech
-- a global shortcut selection assistant that can capture selected text, call the OpenAI Responses API, stream the result into the web UI, and append an output-only Markdown log
+- a Learning input that streams results from the OpenAI Responses API and appends an output-only Markdown log
 - colocated command entrypoints under [commands](./commands) and a local `.env` file in the `CyberFish` root
 
 ## Structure
@@ -112,8 +112,8 @@ Run palette search and desktop shortcut regression checks with `npm run test:qui
 ## Settings
 
 Click the gear icon, press **Ctrl+,** (**Command+,** on macOS), or find **Settings**
-in Quick search. Settings shows seven everyday controls: the shared OpenAI API key,
-Assistant and Translation model, speech model, voice, and three desktop shortcuts.
+in Quick search. Settings includes the shared OpenAI API key,
+Learning and speech models, voice, and the Read aloud and Quick search shortcuts.
 Companion animation updates are available below those controls.
 
 **Save changes** or **Ctrl+S** writes the workspace `.env`. Existing API keys are
@@ -132,8 +132,8 @@ Run persistence, secret-redaction, request-access, and restart checks with `npm 
 Click the **keyboard icon beside Settings**, open **Quick search → Keyboard shortcuts**,
 or press **F1** for a searchable
 reference of app controls, companion controls and configured global shortcuts.
-Global selection shortcuts come from the running service's configuration;
-the desktop palette shortcut reflects the shortcut registered by Electron.
+The Read aloud shortcut comes from the running service's configuration.
+The desktop palette shortcut reflects the shortcut registered by Electron.
 
 Press **F2** to show a numbered shortcut on every visible, enabled button, tab,
 and theme option. Type its number to activate it; **Escape** closes the hints.
@@ -247,11 +247,9 @@ Run speech and playback regression checks with `npm run test:speech`.
 Assistant and Translation now share **Learning**, one English-first learning input
 for words, phrases and sentences. Chinese explanations are revealed on demand;
 word results include IPA, audio, copy controls and asynchronous memory GIFs.
-Existing selection shortcuts and old section links open Learning. See
+Old section links open Learning. See
 [Learning and memory GIF settings](docs/learn.md) for defaults, API requirements and
 validation limits. The sections below also describe the retained legacy APIs.
-
-The selection assistant starts with the service on Windows, listens for a global shortcut, reads the current selection, sends it through the OpenAI Responses API using `gpt-6.1-terra`, shows the streamed result in the web UI, and appends each output to a local Markdown log.
 
 Assistant and Translation request `reasoning.effort: none`. If a configured model
 rejects that value, CyberFish tries only `minimal` or `low` and remembers the
@@ -261,19 +259,14 @@ require higher effort report an error instead. GPT-Live readout has no delegated
 Explicitly selected Realtime models use `minimal`, their lowest supported effort.
 No extra configuration is needed.
 
-You can also type or paste text into **Ask about text** in the Selection Assistant
-panel. Click **Ask assistant** or press **Enter** to submit. **Ctrl+Enter** (or
-**Command+Enter** on macOS) adds a new line. Translation uses the same keyboard
-behavior. Manual input uses the same configured model,
-prompt, streamed results, copy controls, and output log as the global shortcut.
-Empty input is ignored, overlapping requests are blocked, and failed submissions
-keep the text available for retry. The Windows selection shortcut still works.
+Type or paste text into Learning and press **Enter** to submit. **Ctrl+Enter**
+(or **Command+Enter** on macOS) adds a new line. Empty input is ignored,
+overlapping requests are blocked, and failed submissions keep the text available for retry.
 
 Run the Selection Assistant regression checks with `npm run test:selection-assistant`.
 
 Configure it in [`.env.example`](./.env.example) through these variables:
 
-- `SELECTION_ASSISTANT_SHORTCUT` to change the global shortcut
 - `SELECTION_ASSISTANT_API_KEY` and `SELECTION_ASSISTANT_BASE_URL` optionally override the shared OpenAI settings
 - `SELECTION_ASSISTANT_MODEL` to change the text model (`gpt-6.1-terra` by default, also used by Translation)
 - `SELECTION_ASSISTANT_PROMPT_PATH` to override the default prompt file at [apps/service/src/assets/selection-assistant.prompt.md](./apps/service/src/assets/selection-assistant.prompt.md)
@@ -286,7 +279,7 @@ English–Chinese translations. Meanings, pronunciation text, and translations a
 AI-generated and labeled as such; they are not verified dictionary definitions.
 The speaker icon also uses the shared OpenAI speech model through the local service.
 Audio streams to browser playback using Server-Sent Events; the browser does not need an installed speech voice. A spinning icon indicates generation and can be clicked to cancel; a stop icon appears during playback. Starting another readout or leaving the result stops the current one.
-After a result appears, CyberFish silently prepares one readout of at most 240 characters: the word pronunciation, standard translation, or interpreted translation. This starts a speech API request even before Play is clicked. Playback uses the already-arriving audio and continues streaming future chunks through the same request; no audio plays until you press the speaker. Changing the result cancels unused preparation, and longer text is generated on demand. The selection shortcut uses a 120 ms startup buffer and 40 ms edge padding instead of the previous half-second buffer and half-second padding.
+After a result appears, CyberFish silently prepares one readout of at most 240 characters: the word pronunciation, standard translation, or interpreted translation. This starts a speech API request even before Play is clicked. Playback uses the already-arriving audio and continues streaming future chunks through the same request; no audio plays until you press the speaker. Changing the result cancels unused preparation, and longer text is generated on demand. The Read aloud shortcut uses a 120 ms startup buffer and 40 ms edge padding instead of the previous half-second buffer and half-second padding.
 Successfully generated clips of at most 240 characters are cached only in service memory for ten minutes (32 clips, 8 MiB total); repeating a clip replays the cached audio. Live clips enter this cache only after the output transcript covers the text and the session finalizes. Failed or cancelled generations are not cached. Cache entries are separated by credentials, endpoint, model, voice, and text; no audio cache is written to disk.
 
 After submitting a single English word, a local spelling check uses US and UK

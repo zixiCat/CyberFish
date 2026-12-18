@@ -109,7 +109,7 @@ before(async () => {
   await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
   config = {
     apiKey: 'fixture-key', baseUrl: `http://127.0.0.1:${provider.address().port}/v1`, model: 'fixture-model',
-    shortcut: 'Alt+Shift+0', promptFilePath: path.join(temporaryRoot, 'prompt.md'), logFilePaths: [],
+    promptFilePath: path.join(temporaryRoot, 'prompt.md'), logFilePaths: [],
   };
 });
 
@@ -119,21 +119,19 @@ after(async () => {
 });
 
 const fixture = (overrides = {}) => {
-  const controller = createSelectionAssistantController(config.shortcut);
+  const controller = createSelectionAssistantController();
   const entries = [];
   const logs = [];
   const errors = [];
-  let captureCount = 0;
   controller.subscribe((entry) => entries.push(entry));
   const run = createSelectionAssistantRunner({
     config, controller,
-    readSelectedText: async () => { captureCount++; return '  selected text  '; },
     generate: (text, onDelta, signal, ids) => generateSelectionAssistantResponse(config, buildSelectionAssistantPrompts(config.promptFilePath, text), onDelta, signal, ids),
     appendOutput: async (text) => { logs.push(text); },
     onError: (error) => errors.push(error),
     ...overrides,
   });
-  return { ...controller, run, entries, logs, errors, captureCount: () => captureCount };
+  return { ...controller, run, entries, logs, errors };
 };
 
 test('manual multiline text uses the existing prompts, configured model, streaming and output log', async () => {
@@ -143,7 +141,6 @@ test('manual multiline text uses the existing prompts, configured model, streami
   assert.equal(task.entry.status, 'loading');
   assert.equal(task.entry.inputText, 'first line\nsecond line');
   await task.completion;
-  assert.equal(assistant.captureCount(), 0, 'manual input never reads the global selection');
   assert.deepEqual(assistant.entries.map((entry) => entry.status), ['loading', 'streaming', 'streaming', 'complete']);
   assert.equal(new Set(assistant.entries.map((entry) => entry.id)).size, 1);
   assert.equal(requests.at(-1).model, config.model);
@@ -185,28 +182,22 @@ test('Responses failures, incomplete output and interrupted streams publish erro
   }
 });
 
-test('hotkey capture shares the same lifecycle and both entry points share a busy lock', async () => {
+test('Learning rejects overlapping submissions and releases the lock on completion', async () => {
   const assistant = fixture();
-  const selected = assistant.run();
-  assert.equal(assistant.run('manual overlap'), null);
-  assert.equal(assistant.run(), null);
-  await selected.completion;
-  assert.equal(assistant.captureCount(), 1);
-  assert.equal(assistant.getSnapshot().entry.inputText, 'selected text');
+  const first = assistant.run('first');
+  assert.equal(assistant.run('overlap'), null);
+  await first.completion;
   assert.equal(assistant.getSnapshot().entry.status, 'complete');
-  const manual = assistant.run('retry');
-  await manual.completion;
-  assert.equal(assistant.captureCount(), 1);
+  await assistant.run('retry').completion;
   assert.deepEqual(assistant.logs, ['Hello from the assistant.', 'Hello from the assistant.']);
 });
 
-test('empty selection and provider failure publish errors and allow retry, preserving supplied input', async () => {
+test('empty input and provider failure publish errors and allow retry, preserving supplied input', async () => {
   const assistant = fixture({
-    readSelectedText: async () => ' \n ',
     generate: async () => { throw new Error('Provider unavailable'); },
   });
-  await assistant.run().completion;
-  assert.equal(assistant.getSnapshot().entry.errorMessage, 'No selected text was captured.');
+  await assistant.run(' \n ').completion;
+  assert.equal(assistant.getSnapshot().entry.errorMessage, 'Enter some text to start the assistant.');
   await assistant.run('keep my text').completion;
   assert.equal(assistant.getSnapshot().entry.errorMessage, 'Provider unavailable');
   assert.equal(assistant.getSnapshot().entry.inputText, 'keep my text');
@@ -234,7 +225,7 @@ test('POST validates input, rejects overlap, streams results, and leaves the fee
       assert.equal(result.statusCode, 400);
     }
     assert.equal(assistant.entries.length, 0);
-    const selected = assistant.run();
+    const selected = assistant.run('sample text');
     const busy = await app.inject({ method: 'POST', url: '/selection-assistant/run', payload: { inputText: 'overlap' } });
     assert.equal(busy.statusCode, 409);
     await selected.completion;
@@ -247,13 +238,12 @@ test('POST validates input, rejects overlap, streams results, and leaves the fee
     assert.match(result.body, /"status":"complete"/);
     assert.match(result.body, /event: done/);
     assert.equal(assistant.getSnapshot().entry.inputText, 'typed input');
-    assert.equal(assistant.captureCount(), 1);
   } finally {
     await app.close();
   }
 });
 
-test('the existing live feed delivers selection results and snapshots for later visitors', async () => {
+test('the existing live feed delivers Learning results and snapshots for later visitors', async () => {
   const app = require('fastify')();
   const assistant = fixture();
   app.decorate('selectionAssistant', assistant);
@@ -267,14 +257,14 @@ test('the existing live feed delivers selection results and snapshots for later 
     let text = new TextDecoder().decode((await reader.read()).value);
     assert.match(text, /event: snapshot/);
     assert.match(text, /"entry":null/);
-    const selected = assistant.run();
+    const selected = assistant.run('sample text');
     while (!text.includes('"status":"complete"')) {
       const chunk = await reader.read();
       assert.equal(chunk.done, false);
       text += new TextDecoder().decode(chunk.value);
     }
     await selected.completion;
-    assert.match(text, /"inputText":"selected text"/);
+    assert.match(text, /"inputText":"sample text"/);
     assert.match(text, /"status":"streaming"/);
     abort.abort();
     const lateAbort = new AbortController();
@@ -288,19 +278,15 @@ test('the existing live feed delivers selection results and snapshots for later 
   }
 });
 
-test('the registered hotkey still captures text and uses the same busy guard as manual submissions', async () => {
+test('a legacy shortcut registers no Learning listener and manual submissions still work', async () => {
   const { word } = require('./fixtures/learning.cjs');
   providerMode = 'learning';
   const shortcutsPath = require.resolve('../apps/service/src/app/automation/selection-shortcuts/index.ts');
   const previous = require.cache[shortcutsPath];
   const envBefore = { ...process.env };
-  let onKeyDown;
-  let stopped = false;
-  const hotkeys = require('../apps/service/src/app/automation/selection-shortcuts/hotkey.ts');
+  let registrations = 0;
   require.cache[shortcutsPath] = { exports: {
-    ...hotkeys,
-    getGlobalSelectedText: async () => 'captured by the hotkey',
-    registerGlobalKeydownListener: (listener) => { onKeyDown = listener; return () => { stopped = true; }; },
+    registerGlobalKeydownListener: () => { registrations++; return () => {}; },
   } };
   const app = require('fastify')();
   try {
@@ -308,22 +294,22 @@ test('the registered hotkey still captures text and uses the same busy guard as 
       SELECTION_ASSISTANT_API_KEY: config.apiKey,
       SELECTION_ASSISTANT_BASE_URL: config.baseUrl,
       SELECTION_ASSISTANT_MODEL: config.model,
-      SELECTION_ASSISTANT_SHORTCUT: config.shortcut,
+      SELECTION_ASSISTANT_SHORTCUT: 'Ctrl+Alt+J',
       SELECTION_ASSISTANT_PROMPT_PATH: config.promptFilePath,
-      SELECTION_ASSISTANT_LOG_PATH: path.join(temporaryRoot, 'hotkey-log.md'),
+      SELECTION_ASSISTANT_LOG_PATH: path.join(temporaryRoot, 'learning-log.md'),
     });
     await app.register(require('../apps/service/src/app/plugins/selection-assistant.ts').default);
     await app.ready();
-    const hotkey = hotkeys.parseHotkey(config.shortcut);
-    const event = { keycode: hotkey.keycode, ctrlKey: false, altKey: true, shiftKey: true, metaKey: false };
-    onKeyDown({ ...event, altKey: false });
-    assert.equal(app.selectionAssistant.getSnapshot().entry, null);
+    assert.equal(registrations, 0);
+    assert.equal('shortcut' in readSelectionAssistantConfig(), false);
+    assert.deepEqual(app.selectionAssistant.getSnapshot(), { entry: null });
 
     // Repeating the same lookup must replace the incomplete snapshot without
     // a background request or a separate etymology generation.
     const before = requests.length;
     learningReply = { ...word('biography'), wordParts: null };
     const first = app.selectionAssistant.run('biography');
+    assert.equal(app.selectionAssistant.run('overlap'), null);
     await first.completion;
     const stale = app.selectionAssistant.getSnapshot().entry;
     assert.equal(JSON.parse(stale.outputText).mnemonic, null);
@@ -339,18 +325,8 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     assert.equal(requests.length, before + 2);
     assert.match(requests.at(-1).instructions, /spelling-aligned teaching breakdown/);
 
+    assert.equal('shortcut' in fresh, false);
     learningReply = word();
-    const complete = new Promise((resolve) => {
-      const unsubscribe = app.selectionAssistant.subscribe((entry) => {
-        if (entry.status === 'complete' || entry.status === 'error') { unsubscribe(); resolve(entry); }
-      });
-    });
-    onKeyDown(event);
-    assert.equal(app.selectionAssistant.run('overlapping manual text'), null);
-    const entry = await complete;
-    assert.equal(entry.status, 'complete');
-    assert.equal(entry.inputText, 'captured by the hotkey');
-    assert.equal(JSON.parse(entry.outputText).headword, 'reinforce');
   } finally {
     providerMode = 'success';
     await app.close();
@@ -358,7 +334,6 @@ test('the registered hotkey still captures text and uses the same busy guard as 
     if (previous) require.cache[shortcutsPath] = previous;
     else delete require.cache[shortcutsPath];
   }
-  assert.equal(stopped, true);
 });
 
 test('Terra sends one request and Fastify delivers a usable row while the provider is paused', { timeout: 10000 }, async () => {
@@ -443,7 +418,7 @@ test('Stop targets one selection, frees the runner immediately and ignores late 
   await app.register(routes);
   const stop = id => app.inject({ method: 'POST', url: '/selection-assistant/stop', payload: { id } });
   try {
-    const selection = assistant.run();
+    const selection = assistant.run('sample text');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal((await stop('bad-id')).statusCode, 400);
     assert.equal(jobs[0].signal.aborted, false);

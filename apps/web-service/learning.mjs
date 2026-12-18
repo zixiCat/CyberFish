@@ -49,7 +49,7 @@ async function* deltas(response, entry, settings) {
 
 export async function learn(inputText, settings, endpoint, request, emit, check, user) {
   const entry = { id: randomUUID(), createdAt: new Date().toISOString(), inputText, outputText: '',
-    status: 'loading', shortcut: '', promptFilePath: '', model: settings.model, errorMessage: '' };
+    status: 'loading', promptFilePath: '', model: settings.model, errorMessage: '' };
   const update = () => emit('entry', { entry });
   update();
   try {

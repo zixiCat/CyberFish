@@ -4,7 +4,6 @@ export type SelectionAssistantEntry = ProviderIds & {
   id: string;
   createdAt: string;
   status: 'loading' | 'streaming' | 'complete' | 'error' | 'cancelled';
-  shortcut: string;
   inputText: string;
   outputText: string;
   errorMessage?: string;
@@ -14,7 +13,6 @@ export type SelectionAssistantEntry = ProviderIds & {
 
 export type SelectionAssistantSnapshot = {
   entry: SelectionAssistantEntry | null;
-  shortcut: string;
 };
 
 export type SelectionAssistantListener = (entry: SelectionAssistantEntry) => void;

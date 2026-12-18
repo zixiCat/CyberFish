@@ -7,7 +7,7 @@ function streamLearning(request, user, connection, inputText, transport) {
   request.signal?.addEventListener('abort', stop, { once: true });
   const encoder = new TextEncoder();
   const entry = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), inputText, outputText: '',
-    status: 'loading', shortcut: '', promptFilePath: '', model: connection.model, errorMessage: '' };
+    status: 'loading', promptFilePath: '', model: connection.model, errorMessage: '' };
   let cancelled = false;
   const body = new ReadableStream({
     async start(stream) {

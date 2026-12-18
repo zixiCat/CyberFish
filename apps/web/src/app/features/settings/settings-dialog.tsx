@@ -19,7 +19,7 @@ const settingsSections = [
   ] },
   { id: 'commands', title: 'Commands', keys: ['XGD_LLM_BASE_URL', 'XGD_LLM_API_KEY'] },
   { id: 'shortcuts', title: 'Keyboard shortcuts', keys: [
-    'SELECTION_ASSISTANT_SHORTCUT', 'SELECTION_SPEAKER_SHORTCUT', 'CYBERFISH_PALETTE_SHORTCUT',
+    'SELECTION_SPEAKER_SHORTCUT', 'CYBERFISH_PALETTE_SHORTCUT',
   ] },
 ] as const;
 
@@ -28,7 +28,6 @@ const fieldPresentation: Record<string, { label: string; description: string }> 
   SELECTION_ASSISTANT_MODEL: { label: 'Text model', description: 'The OpenAI model used for Learning.' },
   SELECTION_SPEAKER_MODEL: { label: 'Speech model', description: 'The OpenAI model used to generate spoken audio.' },
   SELECTION_SPEAKER_VOICE: { label: 'Voice', description: 'The voice used when reading text aloud.' },
-  SELECTION_ASSISTANT_SHORTCUT: { label: 'Learning selection shortcut', description: 'Opens a learning result for text selected in another app.' },
   SELECTION_SPEAKER_SHORTCUT: { label: 'Read aloud shortcut', description: 'Reads text selected in another app.' },
   CYBERFISH_PALETTE_SHORTCUT: { label: 'Quick search shortcut', description: 'Opens Quick search from any app. Ctrl+K always works inside CyberFish.' },
 };

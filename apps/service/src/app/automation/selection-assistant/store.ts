@@ -6,7 +6,6 @@ import type {
 } from './types';
 
 export const createSelectionAssistantController = (
-  shortcut: string,
   initialEntry: SelectionAssistantEntry | null = null
 ): SelectionAssistantController => {
   const listeners = new Set<SelectionAssistantListener>();
@@ -15,7 +14,6 @@ export const createSelectionAssistantController = (
   return {
     getSnapshot: (): SelectionAssistantSnapshot => ({
       entry,
-      shortcut,
     }),
     publish: (nextEntry) => {
       entry = nextEntry;

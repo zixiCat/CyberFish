@@ -6,19 +6,17 @@ import type { SelectionAssistantController, SelectionAssistantEntry } from './ty
 interface RunnerDependencies {
   config: SelectionAssistantConfig;
   controller: SelectionAssistantController;
-  readSelectedText: () => Promise<string>;
   generate: (inputText: string, onDelta: (text: string) => void, signal: AbortSignal, ids: ProviderIds) => Promise<string>;
   appendOutput: (text: string) => Promise<void>;
   onError: (error: unknown) => void;
 }
 
-// Both entry points share the same lock, result lifecycle and output logging.
 export const createSelectionAssistantRunner = ({
-  config, controller, readSelectedText, generate, appendOutput, onError,
+  config, controller, generate, appendOutput, onError,
 }: RunnerDependencies) => {
   let active: { id: string; cancel: () => void } | undefined;
 
-  const run = (inputText?: string, id: string = randomUUID()) => {
+  const run = (inputText: string, id: string = randomUUID()) => {
     if (active) return null;
     const abortController = new AbortController();
     const { signal } = abortController;
@@ -27,8 +25,7 @@ export const createSelectionAssistantRunner = ({
       id,
       createdAt: new Date().toISOString(),
       status: 'loading',
-      shortcut: controller.getSnapshot().shortcut,
-      inputText: inputText?.trim() ?? '',
+      inputText: inputText.trim(),
       outputText: '',
       model: config.model,
       promptFilePath: config.promptFilePath,
@@ -50,11 +47,7 @@ export const createSelectionAssistantRunner = ({
     const completion = Promise.resolve().then(async () => {
       try {
         signal.throwIfAborted();
-        entry = { ...entry, inputText: inputText === undefined ? (await readSelectedText()).trim() : entry.inputText };
-        if (!entry.inputText) {
-          throw new Error(inputText === undefined ? 'No selected text was captured.' : 'Enter some text to start the assistant.');
-        }
-        signal.throwIfAborted();
+        if (!entry.inputText) throw new Error('Enter some text to start the assistant.');
         const outputText = await generate(entry.inputText, (text) => {
           if (!signal.aborted) publish({ outputText: text, status: 'streaming' });
         }, signal, ids);

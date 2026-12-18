@@ -24,7 +24,7 @@ const validateUpdates = (updates: Record<string, string>) => {
     if (key === 'SELECTION_SPEAKER_MAX_INPUT_LENGTH' && value && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 100000)) {
       throw failure(400, 'Maximum characters must be between 1 and 100000.');
     }
-    if ((key === 'SELECTION_ASSISTANT_SHORTCUT' || key === 'SELECTION_SPEAKER_SHORTCUT') && value) {
+    if (key === 'SELECTION_SPEAKER_SHORTCUT' && value) {
       try { parseHotkey(value); } catch { throw failure(400, 'Enter a valid selection shortcut, such as Ctrl+Shift+0.'); }
     }
   }

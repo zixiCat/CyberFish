@@ -26,7 +26,7 @@ const makeApp = async () => {
   return app;
 };
 
-test('shortcut configuration returns configured custom chords without exposing credentials or other settings', async () => {
+test('shortcut configuration returns only the configured speaker chord without exposing credentials or other settings', async () => {
   await withEnvironment({
     SELECTION_ASSISTANT_SHORTCUT: ' Control+Alt+KeyJ ',
     SELECTION_SPEAKER_SHORTCUT: ' Win+Shift+Digit9 ',
@@ -42,7 +42,6 @@ test('shortcut configuration returns configured custom chords without exposing c
       const response = await app.inject({ method: 'GET', url: '/api/shortcuts' });
       assert.equal(response.statusCode, 200);
       assert.deepEqual(response.json(), {
-        selectionAssistantShortcut: 'Control+Alt+KeyJ',
         selectionSpeakerShortcut: 'Win+Shift+Digit9',
       });
       assert.doesNotMatch(response.payload, /private-|apiKey|baseUrl|model/);
@@ -51,12 +50,12 @@ test('shortcut configuration returns configured custom chords without exposing c
   });
 });
 
-test('shortcut configuration uses backend defaults and preserves an unconfigured assistant as empty', async () => {
+test('shortcut configuration uses the default speaker chord', async () => {
   await withEnvironment({ SELECTION_ASSISTANT_SHORTCUT: undefined, SELECTION_SPEAKER_SHORTCUT: '  ' }, async () => {
     const app = await makeApp();
     try {
       const response = await app.inject({ method: 'GET', url: '/api/shortcuts' });
-      assert.deepEqual(response.json(), { selectionAssistantShortcut: '', selectionSpeakerShortcut: 'Ctrl+Shift+0' });
+      assert.deepEqual(response.json(), { selectionSpeakerShortcut: 'Ctrl+Shift+0' });
     } finally { await app.close(); }
   });
 });
@@ -95,9 +94,9 @@ const fixture = () => {
   };
 };
 const respond = (request, configuration) => request.resolve({ ok: true, json: async () => configuration });
-const initialState = { selectionAssistantShortcut: null, selectionSpeakerShortcut: null, isLoading: false, error: null };
+const initialState = { selectionSpeakerShortcut: null, isLoading: false, error: null };
 
-test('the dialog fetches once per opening and shows actual configured strings, including an empty assistant', async () => {
+test('the dialog fetches once per opening and shows the configured speaker chord', async () => {
   const f = fixture();
   f.render(false);
   assert.equal(f.requests.length, 0);
@@ -107,9 +106,9 @@ test('the dialog fetches once per opening and shows actual configured strings, i
   assert.equal(f.requests.length, 1);
   assert.equal(f.requests[0].url, '/custom-api/shortcuts');
   assert.equal(f.state().isLoading, true);
-  respond(f.requests[0], { selectionAssistantShortcut: '', selectionSpeakerShortcut: 'Ctrl+Alt+F9' });
+  respond(f.requests[0], { selectionSpeakerShortcut: 'Ctrl+Alt+F9' });
   await tick();
-  assert.deepEqual(f.state(), { ...initialState, selectionAssistantShortcut: '', selectionSpeakerShortcut: 'Ctrl+Alt+F9' });
+  assert.deepEqual(f.state(), { ...initialState, selectionSpeakerShortcut: 'Ctrl+Alt+F9' });
   f.render(false);
   assert.deepEqual(f.state(), initialState);
   f.render(true);
@@ -124,12 +123,12 @@ test('closing and reopening cancels the previous request and ignores late result
   f.render(false);
   assert.equal(old.options.signal.aborted, true);
   f.render(true);
-  respond(old, { selectionAssistantShortcut: 'stale', selectionSpeakerShortcut: 'stale' });
+  respond(old, { selectionSpeakerShortcut: 'stale' });
   await tick();
   assert.deepEqual(f.state(), { ...initialState, isLoading: true });
-  respond(f.requests[1], { selectionAssistantShortcut: 'Alt+F8', selectionSpeakerShortcut: 'Ctrl+F8' });
+  respond(f.requests[1], { selectionSpeakerShortcut: 'Ctrl+F8' });
   await tick();
-  assert.equal(f.state().selectionAssistantShortcut, 'Alt+F8');
+  assert.equal(f.state().selectionSpeakerShortcut, 'Ctrl+F8');
   f.cleanup();
   assert.equal(f.requests[1].options.signal.aborted, true);
 });
@@ -140,9 +139,8 @@ test('network errors, HTTP errors, and malformed responses show a safe error wit
     f.render(true);
     if (failure === 'network') f.requests[0].reject(new Error('private server details'));
     if (failure === 'http') f.requests[0].resolve({ ok: false, json: async () => ({ message: 'private server details' }) });
-    if (failure === 'invalid') respond(f.requests[0], { selectionAssistantShortcut: 42, selectionSpeakerShortcut: 'Ctrl+F9' });
+    if (failure === 'invalid') respond(f.requests[0], { selectionSpeakerShortcut: 42 });
     await tick();
-    assert.equal(f.state().selectionAssistantShortcut, null);
     assert.equal(f.state().selectionSpeakerShortcut, null);
     assert.equal(f.state().isLoading, false);
     assert.match(f.state().error, /Could not load configured shortcuts/);

@@ -4,7 +4,6 @@ export const settingsCatalog = [
   { key: 'OPENAI_API_KEY', label: 'OpenAI API key', group: 'OpenAI', secret: true, placeholder: '', description: 'Shared by Assistant, Translation, and speech.' },
   { key: 'OPENAI_BASE_URL', label: 'OpenAI base URL', group: 'OpenAI', placeholder: 'https://api.openai.com/v1', description: '' },
   { key: 'SELECTION_ASSISTANT_MODEL', label: 'Assistant and Translation model', group: 'Assistant and Translation', placeholder: 'gpt-6.1-terra', description: '' },
-  { key: 'SELECTION_ASSISTANT_SHORTCUT', label: 'Selection shortcut', group: 'Assistant and Translation', placeholder: 'Alt+Shift+0', description: 'Runs Assistant on text selected in another app.' },
   { key: 'SELECTION_ASSISTANT_API_KEY', label: 'Assistant API key override', group: 'Assistant and Translation', secret: true, placeholder: '', description: 'Leave unconfigured to use the shared OpenAI key.' },
   { key: 'SELECTION_ASSISTANT_BASE_URL', label: 'Assistant base URL override', group: 'Assistant and Translation', placeholder: '', description: 'Leave blank to use the shared OpenAI base URL.' },
   { key: 'SELECTION_ASSISTANT_PROMPT_PATH', label: 'Prompt file', group: 'Assistant and Translation', placeholder: 'Built-in prompt', description: 'Relative paths start in the CyberFish workspace.' },

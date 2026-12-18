@@ -28,7 +28,6 @@ const initialState: SelectionAssistantFeedState = {
   connectionError: '',
   entry: null,
   isConnected: false,
-  shortcut: '',
 };
 
 export const useSelectionAssistantFeed = (onEntry: () => void) => {
@@ -99,7 +98,6 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
         connectionError: '',
         entry: snapshot.entry,
         isConnected: true,
-        shortcut: snapshot.shortcut,
       });
     });
 
@@ -167,7 +165,7 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
       source.close();
       setSubmission({ isSubmitting: false });
     };
-    // Results use the shared feed so hotkey and manual updates stay in one ordered stream.
+    // Results arrive through the shared feed in order.
     source.addEventListener('done', finish);
     source.addEventListener('error', (event: SSEvent) => {
       if (submissionRef.current !== source) return;
@@ -224,7 +222,6 @@ export const useSelectionAssistantFeed = (onEntry: () => void) => {
     connectionError: state.connectionError,
     entry: state.entry,
     isConnected: state.isConnected,
-    shortcut: state.shortcut,
     submitText,
     isSubmitting,
     submissionError,

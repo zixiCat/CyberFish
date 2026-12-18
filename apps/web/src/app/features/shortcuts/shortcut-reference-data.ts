@@ -17,7 +17,6 @@ export interface ShortcutReferenceConfiguration {
   desktopShortcut: string;
   desktopShortcutAvailable: boolean;
   desktopAvailable: boolean;
-  selectionAssistantShortcut: string | null;
   selectionSpeakerShortcut: string | null;
   isLoading: boolean;
   error: string | null;
@@ -113,10 +112,9 @@ export const buildShortcutReferenceGroups = (configuration: ShortcutReferenceCon
     ...inAppGroups,
     {
       id: 'desktop', title: 'Global desktop shortcuts',
-      description: 'Use CyberFish from other apps. Configured selection shortcuts are shown when the service can be reached.',
+      description: 'Use CyberFish from other apps. The service provides the Read aloud shortcut.',
       shortcuts: [
         desktopSearch,
-        selectionShortcut('selection-assistant', 'Open selected text in Learning', configuration.selectionAssistantShortcut, configuration),
         selectionShortcut('selection-speaker', 'Read selected text aloud with Selection Speaker', configuration.selectionSpeakerShortcut, configuration),
       ],
     },

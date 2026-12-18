@@ -72,8 +72,7 @@ bullet copies the whole list, one example per line. Sentence and interpretation
 results ignore examples in saved data. Selecting text, dragging and long presses leave the
 clipboard alone.
 
-The existing selection hotkey and manual requests use the same ordered SSE feed
-and busy lock. `#selection-assistant` and `#translation`, plus Alt+2 and Alt+3,
+Learning requests share an ordered SSE feed and a busy lock. `#selection-assistant` and `#translation`, plus Alt+2 and Alt+3,
 route to `#learn`. Old REST translation endpoints remain compatible for existing
 clients; no second translation UI is mounted. The earlier palette/footer and
 visible input-heading/help cleanup remains intact.

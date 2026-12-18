@@ -17,7 +17,7 @@ export interface SelectionAssistantHandle {
 }
 
 export const SelectionAssistantPanel = ({ onEntry, ref }: SelectionAssistantPanelProps) => {
-  const { connectionError, entry, shortcut, submitText, submissionError, isSubmitting } = useSelectionAssistantFeed(onEntry);
+  const { connectionError, entry, submitText, submissionError, isSubmitting } = useSelectionAssistantFeed(onEntry);
   const [{ text }, setState] = useSetState({ text: '' });
   useImperativeHandle(ref, () => ({
     submitText: (text) => {
@@ -26,9 +26,6 @@ export const SelectionAssistantPanel = ({ onEntry, ref }: SelectionAssistantPane
       return true;
     },
   }));
-  const helperMessage = shortcut
-    ? `Press ${shortcut} after selecting text anywhere on Windows.`
-    : 'Press the configured shortcut after selecting text anywhere on Windows.';
 
   return (
     <section className="panel assistant-panel" aria-label="Selection Assistant">
@@ -94,7 +91,7 @@ export const SelectionAssistantPanel = ({ onEntry, ref }: SelectionAssistantPane
             >
               <div>
                 <p className="assistant-empty-title">Ready when you are</p>
-                <p>Type or paste text above to get started. {helperMessage}</p>
+                <p>Type or paste text above to get started.</p>
               </div>
             </motion.div>
           )}

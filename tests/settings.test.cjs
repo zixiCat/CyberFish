@@ -188,11 +188,23 @@ test('writes require the local write token and only accept known valid settings'
     { NODE_OPTIONS: '--unsafe' }, { OPENAI_API_KEY: 'line\nbreak' },
     { OPENAI_BASE_URL: 'javascript:bad' }, { OPENAI_BASE_URL: 'https://secret:credential@example.test' },
     { SELECTION_SPEAKER_MAX_INPUT_LENGTH: '0' }, { SELECTION_SPEAKER_MAX_INPUT_LENGTH: 'NaN' },
-    { SELECTION_ASSISTANT_SHORTCUT: 'Ctrl+not-a-key' }, {},
+    { SELECTION_SPEAKER_SHORTCUT: 'Ctrl+not-a-key' }, {},
     { LEARN_IMAGE_MODEL: 'unreviewed-image-model' }, { LEARN_IMAGE_SIZE: '256x256' },
     { LEARN_IMAGE_COMPLEXITY: 'none' }, { LEARN_IMAGE_FRAMES: '50' },
   ]) assert.equal((await f.save(document, updates)).statusCode, 400);
   assert.equal((await f.read()).OPENAI_API_KEY, 'sentinel-private-key');
+});
+
+test('legacy Learning shortcuts stay inert across settings reads and saves', async t => {
+  const f = await fixture(t, 'SELECTION_ASSISTANT_SHORTCUT=Alt+Shift+0\nSELECTION_SPEAKER_SHORTCUT=Alt+F8\nCYBERFISH_PALETTE_SHORTCUT=Alt+Space\n');
+  const document = (await f.get()).json();
+  assert.deepEqual(document.fields.filter(field => field.key.endsWith('_SHORTCUT')).map(field => field.value).sort(),
+    ['Alt+F8', 'Alt+Space']);
+  assert.equal((await f.save(document, { SELECTION_ASSISTANT_SHORTCUT: 'Ctrl+Alt+J' })).statusCode, 400);
+  const saved = await f.save(document, { SELECTION_SPEAKER_SHORTCUT: 'Ctrl+Shift+0' });
+  assert.equal(saved.statusCode, 200);
+  assert.doesNotMatch(saved.body, /SELECTION_ASSISTANT_SHORTCUT|Alt\+Shift\+0/);
+  assert.equal((await f.read()).SELECTION_ASSISTANT_SHORTCUT, 'Alt+Shift+0');
 });
 
 test('legacy desktop aliases are shown and cleared when the related setting changes', async t => {

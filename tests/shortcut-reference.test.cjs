@@ -50,7 +50,8 @@ test('native configuration uses the provided current values and keeps unavailabl
   const desktop = find(groups, 'desktop-search');
   assert.deepEqual(desktop.keys, ['Alt+F9']);
   assert.equal(desktop.status, 'Unavailable');
-  assert.deepEqual(find(groups, 'selection-assistant').keys, ['Control+Alt+A']);
+  assert.equal(find(groups, 'selection-assistant'), undefined);
+  assert.deepEqual(filterShortcutReferenceGroups(groups, 'Ctrl+Alt+A'), []);
   assert.deepEqual(find(groups, 'selection-speaker').keys, ['Control+Alt+S']);
   assert.ok(find(filterShortcutReferenceGroups(groups, 'Ctrl+Alt+S'), 'selection-speaker'));
 });
@@ -58,23 +59,20 @@ test('native configuration uses the provided current values and keeps unavailabl
 test('loading and failed selection configuration cannot expose stale or guessed shortcuts', () => {
   for (const state of [{ isLoading: true }, { error: 'Service unavailable' }]) {
     const groups = buildShortcutReferenceGroups({ ...configuration, ...state });
-    for (const id of ['selection-assistant', 'selection-speaker']) {
-      const entry = find(groups, id);
-      assert.deepEqual(entry.keys, []);
-      assert.equal(entry.status, state.isLoading ? 'Loading' : 'Unavailable');
-    }
+    const entry = find(groups, 'selection-speaker');
+    assert.deepEqual(entry.keys, []);
+    assert.equal(entry.status, state.isLoading ? 'Loading' : 'Unavailable');
   }
 });
 
 test('missing desktop support and empty configured values remain visibly unavailable', () => {
   const groups = buildShortcutReferenceGroups({
     ...configuration, desktopAvailable: false, desktopShortcut: '', desktopShortcutAvailable: false,
-    selectionAssistantShortcut: '', selectionSpeakerShortcut: null,
+    selectionSpeakerShortcut: null,
   });
   assert.deepEqual(find(groups, 'desktop-search').keys, []);
   assert.equal(find(groups, 'desktop-search').status, 'Unavailable');
   assert.match(find(groups, 'desktop-search').description, /Requires the desktop app/);
-  assert.equal(find(groups, 'selection-assistant').status, 'Not configured');
   assert.equal(find(groups, 'selection-speaker').status, 'Unavailable');
   assert.deepEqual(find(groups, 'selection-speaker').keys, []);
 });
