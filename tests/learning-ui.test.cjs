@@ -492,14 +492,19 @@ test('sentences skip the pronunciation row and audio preload while vocabulary ke
   }
 });
 
-test('verb forms render below IPA, copy separately, and keep pronunciation and old lessons intact', async () => {
+test('verb forms share the pronunciation row after IPA, copy separately, and preserve old lessons', async () => {
   const forms = { pastTense: ['hid'], pastParticiple: ['hidden'] };
   for (const part of ['v.', 'vt.', 'vi.']) {
     const fixture = resultFixture({ ...word('hide'), partsOfSpeech: [part], ipa: '/haɪd/', verbForms: forms });
     const tree = fixture.render();
     const text = plain(tree);
-    assert(text.indexOf('/haɪd/') < text.indexOf('Past tense: hid'));
+    assert(text.indexOf('/haɪd/') < text.indexOf('Past: hid'));
     assert(text.indexOf('Past participle: hidden') < text.indexOf('Original:'));
+    const metadata = nodes(tree).find(node => node.type === 'div' &&
+      node.props?.className === 'flex flex-wrap items-center gap-2.5');
+    assert.match(plain(metadata), /\/haɪd\/Past: hid · Past participle: hidden/);
+    assert.equal(copyTarget(metadata, 'past tense'), copyTarget(tree, 'past tense'));
+    assert.equal(copyTarget(metadata, 'past participle'), copyTarget(tree, 'past participle'));
     for (const [label, value] of [['past tense', 'hid'], ['past participle', 'hidden']]) {
       const target = copyTarget(tree, label);
       assert.equal(target.props.tabIndex, 0);
@@ -513,7 +518,13 @@ test('verb forms render below IPA, copy separately, and keep pronunciation and o
   }
   const variants = resultFixture({ ...word('learn'), partsOfSpeech: ['verb'],
     verbForms: { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] } });
-  assert.match(plain(variants.render()), /Past tense: learned \/ learnt/);
+  assert.match(plain(variants.render()), /Past: learned \/ learnt · Past participle: learned \/ learnt/);
+  const modal = resultFixture({ ...word('can'), partsOfSpeech: ['modal'],
+    verbForms: { pastTense: ['could'], pastParticiple: [] } });
+  assert.match(plain(modal.render()), /Past: could/);
+  const modalMetadata = nodes(modal.render()).find(node => node.type === 'div' &&
+    node.props?.className === 'flex flex-wrap items-center gap-2.5');
+  assert.doesNotMatch(plain(modalMetadata), / · |Past participle:/);
   for (const lesson of [word(), { ...word('hide'), partsOfSpeech: ['v.'] },
     { ...word('open'), partsOfSpeech: ['adj.'], verbForms: forms },
     { ...sentence(), verbForms: forms }]) {

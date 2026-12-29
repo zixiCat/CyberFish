@@ -188,8 +188,9 @@ function LearningResult({ result, input, complete }) {
   const copy = useCopy(notify);
   const word = result.kind === 'word';
   const vocabulary = word || result.kind === 'phrase';
-  const row = (label, text) => text && h('div', null, h('span', copy(label, text),
-    h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value', 'data-copy-value': true }, text)));
+  const field = (label, text, copyLabel = label) => text && h('span', copy(copyLabel, text),
+    h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value', 'data-copy-value': true }, text));
+  const row = (label, text) => text && h('div', null, field(label, text));
   const mnemonic = displayMnemonic(result);
   const verbForms = readVerbForms(result.kind, result.partsOfSpeech, result.verbForms);
   const examples = vocabulary && copy('examples', result.examples.join('\n'));
@@ -203,9 +204,11 @@ function LearningResult({ result, input, complete }) {
             h('span', { className: 'fish-value', 'data-copy-value': true }, part)))),
       complete && learning && h(speech ? HostedSpeech : DeviceSpeech, {
         text: vocabulary ? result.headword : result.suggestion, notify }),
-      result.ipa && h('span', copy('IPA', result.ipa), h('span', { className: 'fish-value', 'data-copy-value': true }, result.ipa))),
-    verbForms && row('Past tense', verbForms.pastTense.join(' / ')),
-    verbForms && row('Past participle', verbForms.pastParticiple.join(' / ')),
+      result.ipa && h('span', copy('IPA', result.ipa), h('span', { className: 'fish-value', 'data-copy-value': true }, result.ipa)),
+      verbForms && h('span', { className: 'fish-verb-forms' },
+        field('Past', verbForms.pastTense.join(' / '), 'Past tense'),
+        verbForms.pastTense.length > 0 && verbForms.pastParticiple.length > 0 && h('span', { 'aria-hidden': true }, ' · '),
+        field('Past participle', verbForms.pastParticiple.join(' / ')))),
     !/\p{Script=Han}/u.test(input) && row('Original', input),
     row('Corrected', result.correction ?? 'No correction needed.'),
     row('Suggestion', result.suggestion), row('Casual', result.casual),

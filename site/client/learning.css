@@ -4,6 +4,7 @@
 .fish-lesson>*{max-width:100%}
 .fish-lesson h2{margin:0;font-size:20px;font-weight:600}
 .fish-lesson .fish-tools{margin:0;flex-wrap:wrap}
+.fish-verb-forms{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .fish-pos{padding:0 5px;border-radius:4px;font-size:14px;font-weight:500;background:var(--app-code-bg)}
 .fish-lesson .fish-label{font-weight:500}
 .fish-lesson strong{font-weight:700;white-space:nowrap}

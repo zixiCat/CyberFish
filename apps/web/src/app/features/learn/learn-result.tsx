@@ -29,12 +29,12 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const mnemonic = displayMnemonic(result);
   const verbForms = readVerbForms(result.kind, result.partsOfSpeech, result.verbForms);
   const breakdown = mnemonic && copyText('mnemonic', mnemonic.text);
-  const row = (label: string, text: string) => text && <div key={label}>
-    <span {...copyText(label.toLowerCase(), text)}>
+  const field = (label: string, text: string, copyLabel = label.toLowerCase()) => text &&
+    <span {...copyText(copyLabel, text)}>
       <span className="font-medium">{label}: </span>
       <span {...copyValue} className="whitespace-pre-wrap">{text}</span>
-    </span>
-  </div>;
+    </span>;
+  const row = (label: string, text: string) => text && <div key={label}>{field(label, text)}</div>;
   return (
     <article className="relative isolate flex flex-col gap-5 text-sm" aria-label="Learning result">
       <div ref={attachCopyHighlight} aria-hidden="true" className="pointer-events-none absolute inset-0 z-1 overflow-clip opacity-0" />
@@ -51,9 +51,12 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           ))}
           {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
           {result.ipa && <span {...copyText('IPA', result.ipa)}><span {...copyValue}>{result.ipa}</span></span>}
+          {verbForms && <span className="min-w-0 max-w-full wrap-anywhere">
+            {field('Past', verbForms.pastTense.join(' / '), 'past tense')}
+            {verbForms.pastTense.length > 0 && verbForms.pastParticiple.length > 0 && <span aria-hidden="true">{' · '}</span>}
+            {field('Past participle', verbForms.pastParticiple.join(' / '))}
+          </span>}
         </div>}
-        {verbForms && row('Past tense', verbForms.pastTense.join(' / '))}
-        {verbForms && row('Past participle', verbForms.pastParticiple.join(' / '))}
         {!/\p{Script=Han}/u.test(input) && row('Original', input)}
         {row('Corrected', result.correction ?? 'No correction needed.')}
         {row('Suggestion', result.suggestion)}

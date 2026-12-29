@@ -59,7 +59,7 @@ test('the hosted lesson copies a single inline mnemonic for current and saved re
   }
 });
 
-test('hosted verb rows copy forms independently and omit non-verbs, absent data and unavailable participles', () => {
+test('hosted verb fields share the metadata row and copy independently without misleading forms', () => {
   const helpers = ['word-parts', 'verb-forms', 'result'].map(name =>
     readFileSync(new URL('../worker/' + name + '.js', import.meta.url), 'utf8')).join('\n');
   const writes = [];
@@ -76,6 +76,8 @@ test('hosted verb rows copy forms independently and omit non-verbs, absent data 
     chinese: { meaning: 'Hidden', explanation: 'Hidden' } };
   const text = node => typeof node === 'string' ? node : Array.isArray(node)
     ? node.map(text).join('') : node?.children ? text(node.children) : '';
+  const nodes = node => !node || typeof node !== 'object' ? [] : Array.isArray(node)
+    ? node.flatMap(nodes) : [node, ...nodes(node.children)];
   for (const [change, pastTense, pastParticiple] of [
     [{ verbForms: { pastTense: ['hid'], pastParticiple: ['hidden'] } }, 'hid', 'hidden'],
     [{ headword: 'learn', partsOfSpeech: ['v.'], verbForms: { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] } }, 'learned / learnt', 'learned / learnt'],
@@ -86,14 +88,18 @@ test('hosted verb rows copy forms independently and omit non-verbs, absent data 
   ]) {
     const result = parse(JSON.stringify({ ...base, ...change }), base.headword);
     const tree = render({ result, input: result.headword, complete: true });
-    for (const [label, expected] of [['Past tense', pastTense], ['Past participle', pastParticiple]]) {
-      const row = tree.children.find(node => node?.children?.[0]?.props?.['aria-description'] === 'Copy ' + label);
-      assert.equal(Boolean(row), Boolean(expected));
-      if (!row) continue;
-      assert.equal(text(row), label + ': ' + expected);
-      row.children[0].props.onClick({ detail: 0 });
+    const metadata = tree.children.find(node => node?.props?.className === 'fish-tools');
+    for (const [label, copyLabel, expected] of [['Past', 'Past tense', pastTense], ['Past participle', 'Past participle', pastParticiple]]) {
+      const field = nodes(tree).find(node => node.props?.['aria-description'] === 'Copy ' + copyLabel);
+      assert.equal(Boolean(field), Boolean(expected));
+      if (!field) continue;
+      assert(nodes(metadata).includes(field));
+      assert.equal(text(field), label + ': ' + expected);
+      field.props.onClick({ detail: 0 });
       assert.equal(writes.pop(), expected);
       assert(text(tree).indexOf('/haɪd/') < text(tree).indexOf(label + ':'));
     }
+    if (pastTense && pastParticiple) assert(text(metadata).includes('Past: ' + pastTense + ' · Past participle: ' + pastParticiple));
+    else assert(!text(metadata).includes(' · '));
   }
 });

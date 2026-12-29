@@ -67,8 +67,8 @@ for (const [input, pastTense, pastParticiple] of [
   ['hide', ['hid'], ['hidden']], ['walk', ['walked'], ['walked']],
   ['learn', ['learned', 'learnt'], ['learned', 'learnt']],
 ]) assert.deepEqual((await learn(input)).verbForms, { pastTense, pastParticiple });
-assert(client.includes("row('Past tense', verbForms.pastTense.join(' / '))"));
-assert(client.includes("row('Past participle', verbForms.pastParticiple.join(' / '))"));
+assert(client.includes("field('Past', verbForms.pastTense.join(' / '), 'Past tense')"));
+assert(client.includes("field('Past participle', verbForms.pastParticiple.join(' / '))"));
 const word = await learn('hypothetical');
 assert.equal(word.verbForms, null);
 assert.deepEqual(word.mnemonic.parts.map(part => part.chunk), ['hypo-', '-thet-', '-ical']);
