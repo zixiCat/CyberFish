@@ -1,5 +1,6 @@
 const { readPartsOfSpeech } = require('./parts-of-speech.cjs');
 const { readMnemonic } = require('./word-parts.cjs');
+const { readVerbForms } = require('./verb-forms.cjs');
 
 // Accept cumulative provider text. Scan each new character once, keeping only
 // completed top-level properties and the current display string/list. Never
@@ -51,6 +52,7 @@ function createLessonPreview(input, publish, secrets = []) {
     const preview = {
       // Wait for the complete property so a partial label cannot change meaning.
       partsOfSpeech: readPartsOfSpeech(kind, fields.partsOfSpeech),
+      verbForms: readVerbForms(kind, fields.partsOfSpeech, fields.verbForms),
       kind, headword, ipa: word ? english(live.ipa) || null : null,
       correction: live.correction === null || correction.toLowerCase() === input.toLowerCase() ? null : correction,
       suggestion: english(live.suggestion), casual: english(live.casual),

@@ -5,9 +5,10 @@ import { runInNewContext } from 'node:vm';
 import grammar from '../worker/parts-of-speech.cjs';
 
 const client = readFileSync(new URL('../client/learning.js', import.meta.url), 'utf8');
+const verbHelper = readFileSync(new URL('../worker/verb-forms.js', import.meta.url), 'utf8');
 test('sentence lessons omit speech for both providers while completed vocabulary retains it', () => {
   for (const speech of [true, false]) {
-    const render = runInNewContext(client + '\nLearningResult', {
+    const render = runInNewContext(verbHelper + '\n' + client + '\nLearningResult', {
       ...grammar, copyHighlight: {}, useCapabilities: () => ({ learning: true, speech }),
       React: { useRef: () => ({}) }, useSetState: initial => [initial],
       messageApi: { useMessage: () => [{}] }, Button: 'Button', HostedSpeech: 'HostedSpeech',
@@ -27,7 +28,7 @@ test('sentence lessons omit speech for both providers while completed vocabulary
 });
 
 test('the hosted lesson copies a single inline mnemonic for current and saved results', () => {
-  const helpers = ['word-parts', 'result'].map(name =>
+  const helpers = ['word-parts', 'verb-forms', 'result'].map(name =>
     readFileSync(new URL('../worker/' + name + '.js', import.meta.url), 'utf8')).join('\n');
   const writes = [];
   const { render, parse } = runInNewContext(helpers + '\n' + client + '\n({render: LearningResult, parse: parseLesson})', {
@@ -55,5 +56,44 @@ test('the hosted lesson copies a single inline mnemonic for current and saved re
     assert.doesNotMatch(text(article), /Etymology|Memory association|How to remember|Contrast/);
     rows[0].children[0].props.onClick({ detail: 0 });
     assert.equal(writes.pop(), expected);
+  }
+});
+
+test('hosted verb rows copy forms independently and omit non-verbs, absent data and unavailable participles', () => {
+  const helpers = ['word-parts', 'verb-forms', 'result'].map(name =>
+    readFileSync(new URL('../worker/' + name + '.js', import.meta.url), 'utf8')).join('\n');
+  const writes = [];
+  const { render, parse } = runInNewContext(helpers + '\n' + client + '\n({render: LearningResult, parse: parseLesson})', {
+    ...grammar, copyHighlight: {}, useCapabilities: () => ({ learning: false }), Button: 'Button',
+    React: { useRef: () => ({}) }, useSetState: initial => [initial],
+    messageApi: { useMessage: () => [{ success() {} }] },
+    navigator: { clipboard: { writeText: text => writes.push(text) } },
+    h: (type, props, ...children) => ({ type, props, children }),
+  });
+  const base = { kind: 'word', headword: 'hide', ipa: '/haɪd/', partsOfSpeech: ['vt.'],
+    simple: 'Keep out of sight.', suggestion: 'Hide the key.', explanation: 'Keep something unseen.',
+    examples: ['Hide the key.'], casual: 'Keep it hidden.', similar: [],
+    chinese: { meaning: 'Hidden', explanation: 'Hidden' } };
+  const text = node => typeof node === 'string' ? node : Array.isArray(node)
+    ? node.map(text).join('') : node?.children ? text(node.children) : '';
+  for (const [change, pastTense, pastParticiple] of [
+    [{ verbForms: { pastTense: ['hid'], pastParticiple: ['hidden'] } }, 'hid', 'hidden'],
+    [{ headword: 'learn', partsOfSpeech: ['v.'], verbForms: { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] } }, 'learned / learnt', 'learned / learnt'],
+    [{ headword: 'can', partsOfSpeech: ['modal'], verbForms: { pastTense: ['could'], pastParticiple: [] } }, 'could', null],
+    [{}, null, null],
+    [{ partsOfSpeech: ['n.'], verbForms: { pastTense: ['hid'], pastParticiple: ['hidden'] } }, null, null],
+    [{ verbForms: { pastTense: 'hid', pastParticiple: ['hidden'] } }, null, null],
+  ]) {
+    const result = parse(JSON.stringify({ ...base, ...change }), base.headword);
+    const tree = render({ result, input: result.headword, complete: true });
+    for (const [label, expected] of [['Past tense', pastTense], ['Past participle', pastParticiple]]) {
+      const row = tree.children.find(node => node?.children?.[0]?.props?.['aria-description'] === 'Copy ' + label);
+      assert.equal(Boolean(row), Boolean(expected));
+      if (!row) continue;
+      assert.equal(text(row), label + ': ' + expected);
+      row.children[0].props.onClick({ detail: 0 });
+      assert.equal(writes.pop(), expected);
+      assert(text(tree).indexOf('/haɪd/') < text(tree).indexOf(label + ':'));
+    }
   }
 });

@@ -19,6 +19,13 @@ its abbreviation independently. Phrases can have whole-expression labels.
 Sentences, uncertain interpretations and older results without labels display
 none. The shared parser normalizes known labels without another request.
 
+Verb words show compact Past tense and Past participle rows below the pronunciation,
+including regular, irregular and standard alternate forms for the sense taught.
+These optional `verbForms` come from the lesson provider; missing or invalid forms
+stay hidden. Non-verb lessons never show conjugations. Older saved lessons still
+load without the rows and are never regenerated automatically. Submit the word
+again for a fresh lesson with verb forms. Each row copies its forms independently.
+
 Learning defaults to `gpt-6.1-terra` with Responses streaming, text format, low
 verbosity and reasoning effort `none`. It uses standard mode by default and
 omits the optional reasoning summary. Rejected Terra settings fail without

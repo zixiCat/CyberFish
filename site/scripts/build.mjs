@@ -23,7 +23,7 @@ const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 20
 
 // Reuse the exact React, Ant Design, sse.js and feature modules from the original Site.
 const grammar = read('worker/parts-of-speech.cjs').replace(/^module.exports = .*$/m, '');
-const shared = grammar + '\n' + ['word-parts','result'].map(name => read('worker/' + name + '.js')).join('\n');
+const shared = grammar + '\n' + ['word-parts','verb-forms','result'].map(name => read('worker/' + name + '.js')).join('\n');
 const webModules = ['web-providers','web-operations','image-settings','gif-format','memory-image'].map(name =>
   read('worker/' + name + '.mjs').replace(/^import .*$/gm, '').replace(/^export /gm, '')).join('\n');
 const responseHelpers = read('worker/responses.cjs').replace(/^module.exports = .*$/m, '');

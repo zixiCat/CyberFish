@@ -191,6 +191,7 @@ function LearningResult({ result, input, complete }) {
   const row = (label, text) => text && h('div', null, h('span', copy(label, text),
     h('span', { className: 'fish-label' }, label + ': '), h('span', { className: 'fish-value', 'data-copy-value': true }, text)));
   const mnemonic = displayMnemonic(result);
+  const verbForms = readVerbForms(result.kind, result.partsOfSpeech, result.verbForms);
   const examples = vocabulary && copy('examples', result.examples.join('\n'));
   return h('article', { className: 'fish-lesson', 'aria-label': 'Learning result' }, holder,
     h('div', { ref: copyHighlight.attachCopyHighlight, className: 'fish-highlight', 'aria-hidden': true }),
@@ -203,6 +204,8 @@ function LearningResult({ result, input, complete }) {
       complete && learning && h(speech ? HostedSpeech : DeviceSpeech, {
         text: vocabulary ? result.headword : result.suggestion, notify }),
       result.ipa && h('span', copy('IPA', result.ipa), h('span', { className: 'fish-value', 'data-copy-value': true }, result.ipa))),
+    verbForms && row('Past tense', verbForms.pastTense.join(' / ')),
+    verbForms && row('Past participle', verbForms.pastParticiple.join(' / ')),
     !/\p{Script=Han}/u.test(input) && row('Original', input),
     row('Corrected', result.correction ?? 'No correction needed.'),
     row('Suggestion', result.suggestion), row('Casual', result.casual),

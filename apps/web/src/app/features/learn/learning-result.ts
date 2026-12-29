@@ -1,8 +1,10 @@
 import { readPartsOfSpeech, normalizeMnemonic, type Mnemonic } from './word-parts';
+import { readVerbForms, type VerbForms } from '../../../../../../shared/learning/verb-forms.cjs';
 
 export interface LearningResult {
   kind: 'word' | 'phrase' | 'sentence' | 'interpretation'; headword: string;
   partsOfSpeech: string[];
+  verbForms?: VerbForms | null;
   ipa: string | null; correction: string | null; suggestion: string; casual: string;
   similar: string[]; simple: string; explanation: string; mnemonic: Mnemonic;
   examples: string[]; contrast?: string; scene: string;
@@ -19,6 +21,7 @@ function readRows(output: string, preview: boolean) {
   if (!result.headword.trim()) return null;
   if (!['ipa', 'correction'].every(key => result[key] === null || typeof result[key] === 'string')) return null;
   result.partsOfSpeech = readPartsOfSpeech(result.kind, result.partsOfSpeech);
+  result.verbForms = readVerbForms(result.kind, result.partsOfSpeech, result.verbForms);
   if (!preview || result.mnemonic || result.wordParts || result.etymology) normalizeMnemonic(result);
   else result.mnemonic = null;
   if (result.kind !== 'word' && result.kind !== 'phrase') result.examples = [];

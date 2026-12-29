@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Type } from '@sinclair/typebox';
 import { partNames, readPartsOfSpeech } from '../../shared/learning/parts-of-speech.cjs';
+import { readVerbForms } from '../../shared/learning/verb-forms.cjs';
 import { Value } from '@sinclair/typebox/value';
 
 const instructions = readFileSync(new URL('./learning.txt', import.meta.url), 'utf8');
@@ -17,6 +18,10 @@ const schema = Type.Object({
   partsOfSpeech: Type.Optional(Type.Array(Type.Union(Object.keys(partNames).map(label => Type.Literal(label))),
     { maxItems: 3, uniqueItems: true })),
   headword: field, ipa: optional, correction: optional, suggestion: field, casual: field,
+  verbForms: Type.Optional(Type.Union([Type.Object({
+    pastTense: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { maxItems: 6 }),
+    pastParticiple: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { maxItems: 6 }),
+  }, { additionalProperties: false }), Type.Null()])),
   similar: Type.Array(field, { maxItems: 5 }), simple: field, explanation: field, mnemonic: Type.Union([optional, Type.Object({
     kind: field, parts: Type.Array(Type.Object({ chunk: field, meaning: field }), { maxItems: 6 }),
     sense: Type.Optional(field), origin: Type.Optional(field), cue: Type.Optional(field),
@@ -90,6 +95,7 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     const value = JSON.parse(output.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
     const vocabulary = value.kind === 'word' || value.kind === 'phrase';
     value.partsOfSpeech = readPartsOfSpeech(value.kind, value.partsOfSpeech);
+    value.verbForms = readVerbForms(value.kind, value.partsOfSpeech, value.verbForms);
     normalizeMnemonic(value);
     if (!vocabulary) value.examples = [];
     if (!Value.Check(schema, value) || (vocabulary && !value.examples.length)) throw new Error();

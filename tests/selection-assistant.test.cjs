@@ -336,6 +336,45 @@ test('a legacy shortcut registers no Learning listener and manual submissions st
   }
 });
 
+test('actual Learning POST preserves verb forms through the provider, preview and completed lookup', async () => {
+  const { word } = require('./fixtures/learning.cjs');
+  const envBefore = { ...process.env };
+  const app = require('fastify')();
+  providerMode = 'learning';
+  try {
+    Object.assign(process.env, {
+      SELECTION_ASSISTANT_API_KEY: config.apiKey, SELECTION_ASSISTANT_BASE_URL: config.baseUrl,
+      SELECTION_ASSISTANT_MODEL: config.model, SELECTION_ASSISTANT_PROMPT_PATH: config.promptFilePath,
+      SELECTION_ASSISTANT_LOG_PATH: path.join(temporaryRoot, 'verb-lookup-log.md'),
+    });
+    await app.register(require('@fastify/sensible'));
+    await app.register(require('../apps/service/src/app/plugins/selection-assistant.ts').default);
+    await app.register(routes);
+    const forms = { pastTense: ['hid'], pastParticiple: ['hidden'] };
+    for (const [headword, partsOfSpeech, verbForms, expected] of [
+      ['hide', ['vt.'], forms, forms],
+      ['walk', ['vi.'], { pastTense: ['walked'], pastParticiple: ['walked'] }, { pastTense: ['walked'], pastParticiple: ['walked'] }],
+      ['learn', ['v.'], { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] }, { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] }],
+      ['open', ['adj.'], forms, null], ['hide', ['vt.'], undefined, null],
+    ]) {
+      learningReply = { ...word(headword), partsOfSpeech, verbForms };
+      const before = requests.length;
+      const response = await app.inject({ method: 'POST', url: '/selection-assistant/run', payload: { inputText: headword } });
+      assert.equal(response.statusCode, 200);
+      const entries = response.body.split('\n').filter(line => line.startsWith('data: '))
+        .map(line => JSON.parse(line.slice(6)).entry).filter(Boolean);
+      assert.equal(entries.at(-1).status, 'complete');
+      const lesson = JSON.parse(entries.at(-1).outputText);
+      assert.equal(lesson.headword, headword);
+      assert.deepEqual(lesson.verbForms, expected);
+      assert.deepEqual(JSON.parse(entries.findLast(entry => entry.status === 'streaming').outputText).verbForms, expected);
+      assert.equal(requests.length, before + 1);
+      assert.match(requests.at(-1).instructions, /pastTense/);
+      assert.equal(lesson.ipa, learningReply.ipa);
+    }
+  } finally { providerMode = 'success'; await app.close(); process.env = envBefore; }
+});
+
 test('Terra sends one request and Fastify delivers a usable row while the provider is paused', { timeout: 10000 }, async () => {
   const { createLessonPreview } = require('../shared/learning/lesson-preview.cjs');
   const app = require('fastify')();

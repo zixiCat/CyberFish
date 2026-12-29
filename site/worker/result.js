@@ -14,6 +14,7 @@ function parseLesson(raw, input) {
   const headword = field(source.headword);
   const english = {
     partsOfSpeech: readPartsOfSpeech(kind, source.partsOfSpeech),
+    verbForms: readVerbForms(kind, source.partsOfSpeech, source.verbForms),
     kind, headword, ipa: kind === 'word' && source.ipa ? field(source.ipa) : null,
     correction: source.correction ? field(source.correction) : null,
     suggestion: field(source.suggestion), casual: field(source.casual), similar: list(source.similar, 5),

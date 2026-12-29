@@ -57,12 +57,20 @@ async function learn(inputText) {
   const lesson = JSON.parse(entries.at(-1).outputText);
   const preview = entries.findLast(entry => entry.status === 'streaming');
   assert.deepEqual(JSON.parse(preview.outputText).partsOfSpeech, lesson.partsOfSpeech);
+  assert.deepEqual(JSON.parse(preview.outputText).verbForms, lesson.verbForms);
   assert.deepEqual(JSON.parse(preview.outputText).mnemonic, lesson.mnemonic);
   assert.equal(entries.filter(entry => entry.image).length, lesson.kind === 'sentence' ? 0 : 1);
   return lesson;
 }
 assert.deepEqual((await learn('open')).partsOfSpeech, ['vt.', 'vi.']);
+for (const [input, pastTense, pastParticiple] of [
+  ['hide', ['hid'], ['hidden']], ['walk', ['walked'], ['walked']],
+  ['learn', ['learned', 'learnt'], ['learned', 'learnt']],
+]) assert.deepEqual((await learn(input)).verbForms, { pastTense, pastParticiple });
+assert(client.includes("row('Past tense', verbForms.pastTense.join(' / '))"));
+assert(client.includes("row('Past participle', verbForms.pastParticiple.join(' / '))"));
 const word = await learn('hypothetical');
+assert.equal(word.verbForms, null);
 assert.deepEqual(word.mnemonic.parts.map(part => part.chunk), ['hypo-', '-thet-', '-ical']);
 assert.equal(word.mnemonic.sense, 'based on a supposition');
 assert.equal(word.examples.length, 2);

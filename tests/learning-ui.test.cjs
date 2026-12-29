@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 const { transformSync } = require('esbuild');
 const { word, sentence } = require('./fixtures/learning.cjs');
+const verbFormsModule = require('../shared/learning/verb-forms.cjs');
 const compiled = name => transformSync(readFileSync(require.resolve('../apps/web/src/app/features/learn/' + name), 'utf8'), { loader: name.endsWith('tsx') ? 'tsx' : 'ts', jsx: 'automatic', format: 'cjs' }).code;
 const resultCode = compiled('learn-result.tsx');
 const hookCode = compiled('use-memory-gif.ts');
@@ -16,6 +17,7 @@ const partsModule = load(compiled('word-parts.ts'), {
 });
 const { readLearningResult } = load(compiled('learning-result.ts'), { require: name => {
   if (name === './word-parts') return partsModule;
+  if (name.endsWith('/verb-forms.cjs')) return verbFormsModule;
   throw new Error(name);
 } });
 
@@ -41,6 +43,7 @@ function resultFixture(result = word(), options = {}) {
       if (name === 'react-use') return { useSetState: () => [state, update => { state = { ...state, ...update }; }] };
       if (name === 'antd') return { Button: 'Button', message: { useMessage: () => [{ success() { feedback.push('success'); }, error() { feedback.push('error'); } }, null] } };
       if (name === './word-parts') return partsModule;
+      if (name.endsWith('/verb-forms.cjs')) return verbFormsModule;
       if (name === './copy-highlight') return { attachCopyHighlight: 'highlight' };
       if (name === './use-result-copy') return copyHook;
       if (name.endsWith('/use-speech-playback')) return { useSpeechPlayback: (_id, _error, preload) => {
@@ -486,5 +489,36 @@ test('sentences skip the pronunciation row and audio preload while vocabulary ke
     else assert.equal(copyTarget(tree, 'IPA'), undefined);
     assert.equal(fixture.spoken(), expected);
     assert.ok(copyTarget(tree, 'suggestion'));
+  }
+});
+
+test('verb forms render below IPA, copy separately, and keep pronunciation and old lessons intact', async () => {
+  const forms = { pastTense: ['hid'], pastParticiple: ['hidden'] };
+  for (const part of ['v.', 'vt.', 'vi.']) {
+    const fixture = resultFixture({ ...word('hide'), partsOfSpeech: [part], ipa: '/haɪd/', verbForms: forms });
+    const tree = fixture.render();
+    const text = plain(tree);
+    assert(text.indexOf('/haɪd/') < text.indexOf('Past tense: hid'));
+    assert(text.indexOf('Past participle: hidden') < text.indexOf('Original:'));
+    for (const [label, value] of [['past tense', 'hid'], ['past participle', 'hidden']]) {
+      const target = copyTarget(tree, label);
+      assert.equal(target.props.tabIndex, 0);
+      await target.props.onClick(click);
+      assert.equal(fixture.copied(), value);
+    }
+    nodes(tree).find(node => node.type === 'SpeechPlaybackButton').props.onClick();
+    assert.equal(fixture.spoken(), 'hide');
+    await copyTarget(tree, 'IPA').props.onClick(click);
+    assert.equal(fixture.copied(), '/haɪd/');
+  }
+  const variants = resultFixture({ ...word('learn'), partsOfSpeech: ['verb'],
+    verbForms: { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] } });
+  assert.match(plain(variants.render()), /Past tense: learned \/ learnt/);
+  for (const lesson of [word(), { ...word('hide'), partsOfSpeech: ['v.'] },
+    { ...word('open'), partsOfSpeech: ['adj.'], verbForms: forms },
+    { ...sentence(), verbForms: forms }]) {
+    const tree = resultFixture(lesson).render();
+    assert.equal(copyTarget(tree, 'past tense'), undefined);
+    assert.equal(copyTarget(tree, 'past participle'), undefined);
   }
 });

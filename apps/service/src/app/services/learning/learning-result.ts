@@ -2,6 +2,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { partNames, readPartsOfSpeech } from '../../../../../../shared/learning/parts-of-speech.cjs';
 import { Value } from '@sinclair/typebox/value';
 import { normalizeMnemonic, wordPartsSchema } from './word-parts';
+import { readVerbForms } from '../../../../../../shared/learning/verb-forms.cjs';
 
 const text = Type.String({ minLength: 1, maxLength: 4000 });
 const optionalText = Type.Union([text, Type.Null()]);
@@ -11,6 +12,10 @@ export const learningResultSchema = Type.Object({
   partsOfSpeech: Type.Optional(Type.Array(Type.Union(Object.keys(partNames).map(label => Type.Literal(label))),
     { maxItems: 3, uniqueItems: true })),
   headword: text, ipa: optionalText, correction: optionalText,
+  verbForms: Type.Optional(Type.Union([Type.Object({
+    pastTense: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { maxItems: 6 }),
+    pastParticiple: Type.Array(Type.String({ minLength: 1, maxLength: 80 }), { maxItems: 6 }),
+  }, { additionalProperties: false }), Type.Null()])),
   suggestion: text, casual: text, similar: Type.Array(text, { maxItems: 5 }),
   simple: text, explanation: text,
   mnemonic: Type.Union([wordPartsSchema, Type.String({ minLength: 1, maxLength: 500 }), Type.Null()]),
@@ -29,6 +34,7 @@ export function parseLearningResult(output: string, input: string): LearningResu
     const raw = result as Record<string, unknown>;
     // Optional clues must not invalidate an otherwise usable result. Never split legacy prose.
     raw.partsOfSpeech = readPartsOfSpeech(raw.kind, raw.partsOfSpeech);
+    raw.verbForms = readVerbForms(raw.kind, raw.partsOfSpeech, raw.verbForms);
     normalizeMnemonic(raw);
     if (raw.kind !== 'word' && raw.kind !== 'phrase') raw.examples = [];
     if (!Value.Check(rememberSchema, raw.remember)) delete raw.remember;
@@ -56,6 +62,7 @@ Return ONLY JSON with exactly these fields:
 kind (word|phrase|sentence|interpretation), headword (English word or short English summary),
 partsOfSpeech (array of 0-3 labels for the English headword in this lesson),
 ipa (American English IPA in slashes for a word, otherwise null),
+verbForms (word with a verb use: {pastTense: [forms], pastParticiple: [forms]}, otherwise null),
 correction (a real necessary English correction, otherwise null), suggestion, casual,
 similar (up to 5 alternatives), simple (plain English definition or paraphrase), explanation,
 mnemonic (word: {kind: morphology|origin|guide|mnemonic, parts: [{chunk, meaning}, ...], sense: string, cue?: string},
@@ -78,6 +85,16 @@ and illustrated. Omit unrelated dictionary senses. Distinguish transitive uses (
 from intransitive uses (no direct object). Prefer specific labels over verb. For open in "Open the door"
 use ["transitive verb"], in "The door opened" use ["intransitive verb"], and in "The door is open"
 use ["adjective"]. Use both verb labels if explaining and illustrating both verb patterns.
+For a word taught as v., vt., vi., auxiliary verb or modal verb, give the past tense
+and past participle of that headword's base verb for the sense taught. Include regular
+forms as well as irregular ones: hide = hid / hidden, walk = walked / walked,
+learn = learned or learnt / learned or learnt. Keep standard regional alternatives
+as separate array items, without duplicates; each form is at most 80 characters, at most 6 per array.
+For an inflected headword such as went, use its base verb's forms (went / gone).
+Do not conjugate adjectives, nouns or other non-verbs, even when their spelling
+also has a verb use. Use null for non-verb lessons, phrases, sentences and interpretations.
+Never invent a missing form: use [] for an unavailable tense, e.g. can has past tense
+["could"] and no past participle. Use null when the forms are uncertain.
 Give one compact mnemonic for the sense being taught. Do not invent etymology.
 Weave useful word origins or word formation into this same clue. Never repeat a breakdown.
 For a word, add an optional vivid cue of at most 12 words only if it helps connect the parts to the meaning.

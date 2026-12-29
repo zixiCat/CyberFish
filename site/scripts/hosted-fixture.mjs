@@ -81,7 +81,19 @@ export function hostedFixture() {
       simple: 'Make something no longer closed, or become no longer closed.',
       explanation: 'Use an object for what you open. Without an object, the subject itself opens.',
       examples: ['Open the door.', 'The door opened.'],
+      verbForms: { pastTense: ['opened'], pastParticiple: ['opened'] },
     });
+    const verbs = {
+      hide: { partsOfSpeech: ['vt.'], ipa: '/haɪd/', pastTense: ['hid'], pastParticiple: ['hidden'] },
+      walk: { partsOfSpeech: ['vi.'], ipa: '/wɔk/', pastTense: ['walked'], pastParticiple: ['walked'] },
+      learn: { partsOfSpeech: ['v.'], ipa: '/lɜrn/', pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] },
+    };
+    if (verbs[input]) {
+      const { partsOfSpeech, ipa, ...verbForms } = verbs[input];
+      Object.assign(answer, { partsOfSpeech, ipa, verbForms, suggestion: input,
+        simple: 'A verb lesson for ' + input + '.', explanation: 'Use ' + input + ' as a verb.',
+        examples: ['I ' + input + ' every day.'], scene: 'An action that shows ' + input + '.' });
+    }
     if (input === 'take care of') Object.assign(answer, {
       simple: 'Look after someone or something.', explanation: 'Provide what someone or something needs.',
       examples: ['Can you take care of my cat?'], similar: ['look after'],

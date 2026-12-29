@@ -74,6 +74,23 @@ test('authenticated allowlist and Learning use only configured routes with isola
   assert.match(chat.body, /"status":"complete"/);
   assert.deepEqual(requests.map(r => r.route), ['/chat/completions','/chat/completions','/embeddings','/rerank','/v1/responses','/v1/responses']);
   assert(requests.every(r => r.keyOK && r.redirect === 'error'));
+  const originalLesson = { ...lesson };
+  for (const [headword, partsOfSpeech, verbForms, expected] of [
+    ['hide', ['vt.'], { pastTense: ['hid'], pastParticiple: ['hidden'] }, { pastTense: ['hid'], pastParticiple: ['hidden'] }],
+    ['walk', ['vi.'], { pastTense: ['walked'], pastParticiple: ['walked'] }, { pastTense: ['walked'], pastParticiple: ['walked'] }],
+    ['learn', ['v.'], { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] }, { pastTense: ['learned', 'learnt'], pastParticiple: ['learned', 'learnt'] }],
+    ['open', ['adj.'], { pastTense: ['opened'], pastParticiple: ['opened'] }, null],
+    ['hide', ['vt.'], undefined, null], ['hide', ['vt.'], { pastTense: 'hid', pastParticiple: ['hidden'] }, null],
+  ]) {
+    Object.assign(lesson, { headword, partsOfSpeech, verbForms });
+    const response = await post('/selection-assistant/run', { inputText: headword });
+    const entries = response.body.split('\n').filter(line => line.startsWith('data: '))
+      .map(line => JSON.parse(line.slice(6)).entry).filter(Boolean);
+    assert.equal(entries.at(-1).status, 'complete');
+    assert.deepEqual(JSON.parse(entries.at(-1).outputText).verbForms, expected);
+    assert.deepEqual(JSON.parse(entries.findLast(entry => entry.status === 'streaming').outputText).verbForms, expected);
+  }
+  Object.assign(lesson, originalLesson); delete lesson.verbForms;
   const independent = await createWebService({ ...config, FISH_WEB_COMMAND_BASE: undefined,
     FISH_WEB_LEARNING_BASE: undefined, FISH_WEB_COMMANDS: 'text-stats,' + commands[0] }, transport);
   t.after(() => independent.close());

@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { useSetState } from 'react-use';
 import type { LearningResult, LessonPreview } from './learning-result';
 import { displayMnemonic, partNames } from './word-parts';
+import { readVerbForms } from '../../../../../../shared/learning/verb-forms.cjs';
 import { MemoryGif } from './memory-gif';
 import { attachCopyHighlight } from './copy-highlight';
 import { copyValue, useResultCopy } from './use-result-copy';
@@ -26,6 +27,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
   const examples = vocabulary && result.examples.length > 0
     ? copyText('examples', result.examples.join('\n')) : null;
   const mnemonic = displayMnemonic(result);
+  const verbForms = readVerbForms(result.kind, result.partsOfSpeech, result.verbForms);
   const breakdown = mnemonic && copyText('mnemonic', mnemonic.text);
   const row = (label: string, text: string) => text && <div key={label}>
     <span {...copyText(label.toLowerCase(), text)}>
@@ -50,6 +52,8 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           {complete && <SpeechPlaybackButton active={audio.activeText === spoken} loading={audio.loading} label={`Read ${result.headword} aloud`} onClick={() => audio.speak(spoken)} />}
           {result.ipa && <span {...copyText('IPA', result.ipa)}><span {...copyValue}>{result.ipa}</span></span>}
         </div>}
+        {verbForms && row('Past tense', verbForms.pastTense.join(' / '))}
+        {verbForms && row('Past participle', verbForms.pastParticiple.join(' / '))}
         {!/\p{Script=Han}/u.test(input) && row('Original', input)}
         {row('Corrected', result.correction ?? 'No correction needed.')}
         {row('Suggestion', result.suggestion)}
