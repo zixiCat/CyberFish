@@ -99,9 +99,10 @@ async function providerResult(connection, text, signal, transport, entry, publis
   if (!learningReady(connection)) throw new LearningFailure('setup');
   const response = await requestLesson(connection, text, signal, transport, entry);
   try {
-    const preview = createLessonPreview(text, snapshot => {
+    const preview = createLessonPreview(text, (snapshot, scene) => {
       if (containsCredential(snapshot, connection)) throw new LearningFailure('format');
-      if (!signal.aborted) publish(snapshot);
+      if (scene && containsCredential(JSON.stringify(scene), connection)) throw new LearningFailure('format');
+      if (!signal.aborted) publish(snapshot, scene);
     }, [connection.apiKey, connection.commandKey, connection.commandBase, openAIBase]);
     const output = await readLesson(response, preview, result =>
       recordProviderIds(entry, undefined, result?.id, connection.apiKey, connection.commandKey));

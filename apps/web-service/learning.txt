@@ -6,7 +6,11 @@ Use phrase for multiword vocabulary including idioms, phrasal verbs and expressi
 "get rid of", "take care of" and "in the long run". Spaces do not make a sentence.
 Use sentence for a complete thought, e.g. "I want to get rid of these old clothes."
 For a phrase use the whole English expression as headword and show it in context in the examples.
-Return ONLY JSON with exactly these fields:
+Return ONLY JSON with exactly these fields. Write kind, headword, simple and scene FIRST,
+in that order, then the other fields. Resolve the specific sense before writing these four fields;
+never revise or repeat them. For uncertain input use interpretation and do not invent a visual sense.
+Keep the same meaning throughout the lesson. The scene must be a complete, vivid looping action.
+Fields:
 kind (word|phrase|sentence|interpretation), headword (English word or short English summary),
 partsOfSpeech (array of 0-3 labels for the English headword in this lesson),
 ipa (American English IPA in slashes for a word, otherwise null),

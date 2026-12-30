@@ -57,6 +57,7 @@ async function check(mock, code = '', attempts = 1) {
     assert.equal(entry.status, 'error');
     assert.equal(entry.errorCode, code);
     assert.equal(entry.outputText, '');
+    assert.equal(entry.image, undefined, 'a failed lesson cannot retain an early image ticket');
   } else {
     assert.equal(entry.status, 'complete');
     assert.equal(JSON.parse(entry.outputText).headword, 'test');
@@ -76,6 +77,10 @@ await check(({ reasoning }) => reasoning ?
   new Response(done), '', 2);
 await check(() => new Response(frame({ type: 'response.output_text.delta', delta: 'broken' }) + done));
 await check(() => new Response(frame({ type: 'response.output_text.delta', delta: output })), 'incomplete');
+const earlyScene = JSON.stringify({ kind: 'word', headword: 'simmer', simple: 'Cook gently below boiling.',
+  scene: 'A pot bubbles gently while a chef stirs.' }).slice(0, -1) + ',';
+await check(() => new Response(frame({ type: 'response.output_text.delta', delta: earlyScene }) +
+  frame({ type: 'response.incomplete' })), 'incomplete');
 await check(() => new Response(frame({ type: 'response.incomplete' })), 'incomplete');
 await check(() => new Response(frame({ type: 'response.failed', response: { error: { code: 'invalid_api_key' } } })), 'key');
 await check(() => new Response(frame({ type: 'error', code: 'insufficient_quota' })), 'quota');

@@ -59,7 +59,9 @@ async function learn(inputText) {
   assert.deepEqual(JSON.parse(preview.outputText).partsOfSpeech, lesson.partsOfSpeech);
   assert.deepEqual(JSON.parse(preview.outputText).verbForms, lesson.verbForms);
   assert.deepEqual(JSON.parse(preview.outputText).mnemonic, lesson.mnemonic);
-  assert.equal(entries.filter(entry => entry.image).length, lesson.kind === 'sentence' ? 0 : 1);
+  const images = entries.filter(entry => entry.image).map(entry => entry.image.signature);
+  assert.equal(new Set(images).size, lesson.kind === 'sentence' ? 0 : 1,
+    'streamed and completed lessons share one image ticket');
   return lesson;
 }
 assert.deepEqual((await learn('open')).partsOfSpeech, ['vt.', 'vi.']);

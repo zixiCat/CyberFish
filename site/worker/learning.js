@@ -17,14 +17,31 @@ function streamLearning(request, user, connection, inputText, transport) {
       const tick = setInterval(() => write(': learning\n\n'), 15000);
       try {
         write(eventText('entry', { entry }));
-        entry.outputText = await providerResult(connection, inputText, controller.signal, transport, entry, outputText => {
+        let imageScene, imageTask;
+        entry.outputText = await providerResult(connection, inputText, controller.signal, transport, entry, (outputText, scene) => {
+          if (imageScene && !sameMemoryScene(imageScene, scene)) throw new LearningFailure('format');
+          if (scene && !imageTask) {
+            imageScene = scene;
+            imageTask = imageTicket(user, connection.apiKey, scene).then(ticket => {
+              if (controller.signal.aborted || entry.status !== 'streaming') return;
+              entry.image = ticket;
+              if (!controller.signal.aborted && entry.status === 'streaming') write(eventText('entry', { entry }));
+            });
+            imageTask.catch(() => {});
+          }
+          entry.status = 'streaming';
+          entry.outputText = outputText;
           write(eventText('entry', { entry: { ...entry, status: 'streaming', outputText } }));
         });
-        entry.image = await imageTicket(user, connection.apiKey, JSON.parse(entry.outputText));
+        const lesson = JSON.parse(entry.outputText);
+        if (imageScene && !sameMemoryScene(imageScene, lesson)) throw new LearningFailure('format');
+        if (imageTask) await imageTask;
+        else entry.image = await imageTicket(user, connection.apiKey, lesson);
         entry.status = 'complete';
       } catch (error) {
         entry.status = 'error';
         entry.outputText = '';
+        delete entry.image;
         entry.errorCode = controller.signal.aborted ? 'timeout' :
           error instanceof LearningFailure ? error.code : 'network';
         if (!cancelled && !request.signal?.aborted) console.warn('Learning failed', entry.errorCode);

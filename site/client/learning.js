@@ -68,7 +68,7 @@ function Learning({ request }) {
         if (entry.status === 'streaming' && entry.outputText) {
           const result = JSON.parse(entry.outputText);
           if ('chinese' in result || 'image' in result || /\p{Script=Han}/u.test(entry.outputText)) return;
-          set({ result });
+          set({ result: { ...result, image: entry.image } });
         }
         if (entry.status === 'complete') finish({ ...parseLesson(entry.outputText, input), image: entry.image });
       } catch { fail('format'); }
@@ -231,5 +231,5 @@ function LearningResult({ result, input, complete }) {
     complete && h('div', { id: 'fish-meaning', hidden: !revealed }, revealed && h('section', {
       lang: 'zh-Hans', 'aria-label': 'Chinese meaning and explanation', className: 'fish-meaning' },
       row('Meaning', result.chinese.meaning), row('Explanation', result.chinese.explanation))),
-    complete && vocabulary && result.image && h(MemoryGif, { key: result.image.signature, ticket: result.image, word: result.headword }));
+    vocabulary && result.image && h(MemoryGif, { key: result.image.signature, ticket: result.image, word: result.headword }));
 }

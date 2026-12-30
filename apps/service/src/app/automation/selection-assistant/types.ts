@@ -1,4 +1,5 @@
 import type { ProviderIds } from '../../services/learning/responses';
+import type { MemoryScene } from '../../../../../../shared/learning/lesson-preview.cjs';
 
 export type SelectionAssistantEntry = ProviderIds & {
   id: string;
@@ -6,6 +7,7 @@ export type SelectionAssistantEntry = ProviderIds & {
   status: 'loading' | 'streaming' | 'complete' | 'error' | 'cancelled';
   inputText: string;
   outputText: string;
+  imageScene?: MemoryScene;
   errorMessage?: string;
   model: string;
   promptFilePath: string;

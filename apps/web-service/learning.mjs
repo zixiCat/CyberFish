@@ -1,5 +1,5 @@
 import { recordProviderIds } from '../../shared/learning/responses.cjs';
-import { createLessonPreview } from '../../shared/learning/lesson-preview.cjs';
+import { createLessonPreview, sameMemoryScene } from '../../shared/learning/lesson-preview.cjs';
 import { normalizeMnemonic } from '../../shared/learning/word-parts.cjs';
 import { imageTicket } from './memory-image.mjs';
 import { nextReasoning } from './web-providers.mjs';
@@ -81,9 +81,22 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
       effort = next === 'omit' ? undefined : next;
     }
     let output = '';
+    let imageScene, imageTask;
     entry.status = 'streaming';
-    const preview = createLessonPreview(inputText, snapshot => {
+    const preview = createLessonPreview(inputText, (snapshot, scene) => {
       check(snapshot);
+      if (imageScene && !sameMemoryScene(imageScene, scene)) throw new Error();
+      if (scene && !imageTask) {
+        check(JSON.stringify(scene));
+        imageScene = scene;
+        imageTask = imageTicket(user, settings.learningKey, scene).then(ticket => {
+          if (entry.status !== 'streaming') return;
+          entry.image = ticket;
+          if (entry.status === 'streaming') update();
+        });
+        // The final path observes signing failures without an unhandled rejection.
+        imageTask.catch(() => {});
+      }
       entry.outputText = snapshot;
       update();
     }, [settings.learningKey, settings.commandKey]);
@@ -105,10 +118,13 @@ export async function learn(inputText, settings, endpoint, request, emit, check,
     if (value.kind !== 'word') value.ipa = null;
     entry.outputText = JSON.stringify(value);
     check(entry.outputText);
-    entry.image = await imageTicket(user, settings.learningKey, value);
+    if (imageScene && !sameMemoryScene(imageScene, value)) throw new Error();
+    if (imageTask) await imageTask;
+    else entry.image = await imageTicket(user, settings.learningKey, value);
     entry.status = 'complete';
   } catch {
     entry.outputText = '';
+    delete entry.image;
     entry.status = 'error';
     entry.errorMessage = 'Learning could not finish. Check your key and model, then retry.';
   }

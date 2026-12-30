@@ -15,7 +15,7 @@ const load = (code, context) => { const module = { exports: {} }; vm.runInNewCon
 const partsModule = load(compiled('word-parts.ts'), {
   require: require('node:module').createRequire(require.resolve('../apps/web/src/app/features/learn/word-parts.ts')),
 });
-const { readLearningResult } = load(compiled('learning-result.ts'), { require: name => {
+const { readLearningResult, readLessonPreview } = load(compiled('learning-result.ts'), { require: name => {
   if (name === './word-parts') return partsModule;
   if (name.endsWith('/verb-forms.cjs')) return verbFormsModule;
   throw new Error(name);
@@ -24,7 +24,7 @@ const { readLearningResult } = load(compiled('learning-result.ts'), { require: n
 const copyTarget = (tree, label) => nodes(tree).find(node => node.props?.['aria-description'] === 'Copy ' + label);
 const click = { detail: 0 };
 function resultFixture(result = word(), options = {}) {
-  result = readLearningResult(JSON.stringify(result));
+  result = (options.preview ? readLessonPreview : readLearningResult)(JSON.stringify(result));
   assert.ok(result);
   let state = { revealed: false }, copied, spoken;
   const feedback = [], writes = [];
@@ -55,9 +55,21 @@ function resultFixture(result = word(), options = {}) {
       throw new Error('Unexpected import: ' + name);
     },
   });
-  const render = () => component.LearnResult({ result, entryId: 'entry-one', input: 'reinforce' });
+  const render = () => component.LearnResult({ result, entryId: 'entry-one', input: 'reinforce', imageReady: options.imageReady });
   return { render, copied: () => copied, spoken: () => spoken, feedback, writes, selection };
 }
+
+test('a committed early scene mounts the native GIF while speech and reveal still await the full lesson', () => {
+  const { chinese: _hidden, scene: _scene, ...preview } = word();
+  for (const imageReady of [false, true]) {
+    let preloaded;
+    const fixture = resultFixture(preview, { preview: true, imageReady, onPreload: value => { preloaded = value; } });
+    const tree = fixture.render();
+    assert.equal(nodes(tree).filter(n => n.type === 'MemoryGif').length, imageReady ? 1 : 0);
+    assert.equal(preloaded, undefined);
+    assert(!nodes(tree).some(n => n.type === 'SpeechPlaybackButton' || n.props?.['aria-controls']));
+  }
+});
 
 test('a single decorative layer targets only copied values', async () => {
   const f = resultFixture(), tree = f.render();

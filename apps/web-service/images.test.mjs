@@ -67,3 +67,55 @@ test('web service signs vocabulary scenes, authenticates cached GIFs and never s
   assert.deepEqual(JSON.parse(full.outputText).examples, []);
   assert.equal(calls, 1);
 });
+
+test('standalone Learning and its signed image overlap while duplicate Learning remains excluded', { timeout: 10000 }, async t => {
+  const random = () => randomBytes(32).toString('hex');
+  const dir = await mkdtemp(join(tmpdir(), 'lesson-overlap-'));
+  const config = { FISH_WEB_STORE_KEY: random(), FISH_WEB_TOKEN: random(), FISH_WEB_DATA: dir, FISH_WEB_COMMANDS: 'text-stats' };
+  const key = random(), headers = { authorization: 'Bearer ' + config.FISH_WEB_TOKEN, 'x-fish-subject': random(), 'content-type': 'application/json' };
+  let source, calls = 0;
+  const seed = { kind: 'word', headword: 'simmer', simple: 'Cook gently below boiling.', scene: 'A pot bubbles gently while a chef stirs.' };
+  const { kind: _kind, headword: _word, simple: _simple, scene: _scene, ...rest } = fixtures.word();
+  const frame = data => new TextEncoder().encode('data: ' + JSON.stringify(data) + '\n\n');
+  const transport = async (url, init) => {
+    assert.equal(url, openAIBase + '/responses', 'no model probe on the image critical path');
+    const input = JSON.parse(init.body);
+    if (input.tools) {
+      calls++;
+      return Response.json({ status: 'completed', output: [{ type: 'image_generation_call', status: 'completed', result: fixtures.gif().toString('base64') }] });
+    }
+    return new Response(new ReadableStream({ start(controller) {
+      source = controller;
+      controller.enqueue(frame({ type: 'response.output_text.delta', delta: JSON.stringify(seed).slice(0, -1) + ',' }));
+    } }));
+  };
+  const app = await createWebService(config, transport);
+  t.after(async () => { await app.close(); await rm(dir, { recursive: true, force: true }); });
+  await app.inject({ method: 'POST', url: '/settings', headers, payload: { revision: 'new', learningKey: key, model: 'fixture' } });
+  const origin = await app.listen({ port: 0, host: '127.0.0.1' });
+  const request = (path, data) => fetch(origin + path, { method: 'POST', headers, body: JSON.stringify(data) });
+  const response = await request('/selection-assistant/run', { inputText: 'simmer' });
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = '', ticket;
+  while (!ticket) {
+    const chunk = await reader.read(); assert(!chunk.done); text += chunk.value;
+    for (const line of text.split('\n').filter(line => line.startsWith('data: '))) {
+      try { ticket = JSON.parse(line.slice(6)).entry?.image || ticket; } catch { /* next transport chunk */ }
+    }
+  }
+  assert(!text.includes('"status":"complete"'));
+  assert.equal((await request('/selection-assistant/run', { inputText: 'duplicate' })).status, 429);
+  const imageResponse = await request('/learn/images/run', ticket);
+  assert.equal(imageResponse.status, 200);
+  const image = JSON.parse((await imageResponse.text()).split('\n').find(line => line.startsWith('data: ')).slice(6));
+  assert.equal(image.phase, 'complete');
+  assert.equal(image.cacheHit, false);
+  assert.equal(calls, 1, 'image finishes before the text provider is released');
+  source.enqueue(frame({ type: 'response.output_text.delta', delta: JSON.stringify(rest).slice(1) }));
+  source.enqueue(frame({ type: 'response.completed' })); source.close();
+  for (;;) { const chunk = await reader.read(); if (chunk.done) break; text += chunk.value; }
+  assert.match(text, /"status":"complete"/);
+  const warm = await (await request('/learn/images/run', ticket)).text();
+  assert.match(warm, /"cacheHit":true/);
+  assert.equal(calls, 1);
+});

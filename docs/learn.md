@@ -8,7 +8,8 @@ unnecessary correction suggestions. One Mnemonic row follows Explanation and sha
 line with its bold chunks and short glosses. Chinese meaning/explanation is concealed until Reveal
 Chinese is activated and resets for each result. During generation, English rows and examples fill in from
 the shared SSE feed. Only the completed, validated lesson can enable speech,
-reveal, logging and GIF generation. Dropping a manual submission cancels its
+reveal and logging. GIFs can begin earlier after a complete vocabulary meaning
+and scene arrive. Dropping a manual submission cancels its
 upstream request. While Learning is busy, use Stop or press Escape to cancel,
 keep the input and start another search. Reconnecting to the shared feed restores the latest snapshot.
 
@@ -94,8 +95,19 @@ a new paid lesson automatically to upgrade an old result.
 
 ## Memory GIFs
 
-The image request is independent of text and audio. It runs once a complete word or phrase
-result exists, using the existing Assistant API connection. Default settings:
+The image request is independent of text and audio, using the existing Assistant
+API connection. The lesson provider writes `kind`, `headword`, `simple` and `scene`
+first. Once these four complete fields identify a word or phrase and its specific
+meaning and looping action, the UI starts the image while the rest of the lesson
+streams. Partial strings, sentences and uncertain interpretations cannot start it.
+The final lesson must retain the same meaning and scene; a change fails the lesson
+rather than silently generating a second image. Stop removes the partial result
+and cancels its early image work. Merely opening Learn makes no paid request.
+
+Cache lookup precedes generation. Neither cache reads nor generation wait for a
+model-list probe; the generation response checks actual model/GIF access. The early
+and final result share one job or signed ticket, including the same cache identity.
+Default settings:
 
 | Setting | Default | Editable choices |
 | --- | --- | --- |
@@ -154,6 +166,15 @@ settings store. Changes take effect after an app restart. The v4 full-color mang
 uses a separate cache key so earlier illustrations stay available at their
 original URLs until normal eviction. No bulk regeneration or cache reset occurs.
 Explicit saved image choices are respected.
+
+Completed image SSE events include `cacheHit` and `totalMs`. Cold jobs additionally
+include `providerRoundTripMs`, measured from sending the Responses request through
+reading its JSON response. This includes provider execution and network transfer;
+it is not a measurement of provider compute alone. These fields do not measure the
+user click or browser download/decode, which require browser instrumentation.
+Starting earlier removes the remaining text time from the critical path; it cannot
+make a slow image provider finish within ten seconds. Model, quality, complexity,
+automatic sizing, frame count, frame delay and illustration instructions are unchanged.
 
 ## Validation limits
 

@@ -12,6 +12,7 @@ test('sentence lessons omit speech for both providers while completed vocabulary
       ...grammar, copyHighlight: {}, useCapabilities: () => ({ learning: true, speech }),
       React: { useRef: () => ({}) }, useSetState: initial => [initial],
       messageApi: { useMessage: () => [{}] }, Button: 'Button', HostedSpeech: 'HostedSpeech',
+      MemoryGif: function MemoryGif() {},
       displayMnemonic: () => null, h: (type, props, ...children) => ({ type, props, children }),
     });
     for (const kind of ['sentence', 'word', 'phrase']) {
@@ -22,6 +23,13 @@ test('sentence lessons omit speech for both providers while completed vocabulary
         assert.equal(Boolean(row), kind !== 'sentence');
         const player = row?.children.find(node => node?.type === 'HostedSpeech' || node?.type?.name === 'DeviceSpeech');
         assert.equal(player?.props.text, complete && kind !== 'sentence' ? result.headword : undefined);
+        if (kind !== 'sentence') {
+          const ticket = { signature: 'signed-scene-fixture' };
+          const early = render({ result: { ...result, image: ticket }, complete: false, input: result.headword });
+          const image = early.children.find(node => node?.type?.name === 'MemoryGif');
+          assert.equal(image?.props.ticket, ticket, 'early signed vocabulary scene mounts before lesson completion');
+          assert(!early.children.some(node => node?.props?.['aria-controls']));
+        }
       }
     }
   }

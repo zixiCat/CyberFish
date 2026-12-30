@@ -27,7 +27,7 @@ export function LearnPanel({ onEntry, ref }: LearnPanelProps) {
       isBusy={busy} onStop={feed.stop} actionLabel="Learn" autoSize={{ minRows: 1, maxRows: 10 }} maxLength={4000} />
     <div className="flex flex-col gap-5 p-5">
       {error ? <Alert type="error" showIcon title={error} /> : result && feed.entry ? <>
-        <LearnResult key={feed.entry.id} result={result} entryId={feed.entry.id} input={feed.entry.inputText} />
+        <LearnResult key={feed.entry.id} result={result} entryId={feed.entry.id} input={feed.entry.inputText} imageReady={!!feed.entry.imageScene} />
         {feed.entry.status === 'streaming' && <span role="status" className="text-sm text-(--app-text-secondary)">Writing…</span>}
       </> : busy ? <ResultLoading label="Preparing English learning clues" />
         : feed.entry ? <Alert type="info" title="Submit again to refresh this earlier result with English clues and optional Chinese." />

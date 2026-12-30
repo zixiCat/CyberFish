@@ -1,4 +1,5 @@
 import type { ProviderIds } from '../../services/learning/responses';
+import type { MemoryScene } from '../../../../../../shared/learning/lesson-preview.cjs';
 import { randomUUID } from 'node:crypto';
 import type { SelectionAssistantConfig } from './config';
 import type { SelectionAssistantController, SelectionAssistantEntry } from './types';
@@ -6,7 +7,7 @@ import type { SelectionAssistantController, SelectionAssistantEntry } from './ty
 interface RunnerDependencies {
   config: SelectionAssistantConfig;
   controller: SelectionAssistantController;
-  generate: (inputText: string, onDelta: (text: string) => void, signal: AbortSignal, ids: ProviderIds) => Promise<string>;
+  generate: (inputText: string, onDelta: (text: string, scene?: MemoryScene) => void, signal: AbortSignal, ids: ProviderIds) => Promise<string>;
   appendOutput: (text: string) => Promise<void>;
   onError: (error: unknown) => void;
 }
@@ -38,7 +39,7 @@ export const createSelectionAssistantRunner = ({
       if (active !== task || entry.status === 'complete' || entry.status === 'error') return;
       active = undefined;
       abortController.abort();
-      publish({ status: 'cancelled', outputText: '' });
+      publish({ status: 'cancelled', outputText: '', imageScene: undefined });
     } };
     active = task;
     publish({});
@@ -48,8 +49,8 @@ export const createSelectionAssistantRunner = ({
       try {
         signal.throwIfAborted();
         if (!entry.inputText) throw new Error('Enter some text to start the assistant.');
-        const outputText = await generate(entry.inputText, (text) => {
-          if (!signal.aborted) publish({ outputText: text, status: 'streaming' });
+        const outputText = await generate(entry.inputText, (text, imageScene) => {
+          if (!signal.aborted) publish({ outputText: text, imageScene, status: 'streaming' });
         }, signal, ids);
         signal.throwIfAborted();
         publish({ ...ids, outputText, status: 'complete' });
@@ -63,7 +64,7 @@ export const createSelectionAssistantRunner = ({
         const safeError = error instanceof Error && !(config.apiKey && error.message.includes(config.apiKey))
           ? error : new Error('The selection assistant could not generate a response.');
         onError(safeError);
-        publish({ ...ids, status: 'error', outputText: '', errorMessage: safeError.message });
+        publish({ ...ids, status: 'error', outputText: '', imageScene: undefined, errorMessage: safeError.message });
       } finally {
         // A stopped provider may settle after the next request starts.
         if (active === task) active = undefined;

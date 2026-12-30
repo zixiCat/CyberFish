@@ -4,6 +4,7 @@ export interface SelectionAssistantEntry {
   status: 'loading' | 'streaming' | 'complete' | 'error' | 'cancelled';
   inputText: string;
   outputText: string;
+  imageScene?: { kind: 'word' | 'phrase'; headword: string; simple: string; scene: string };
   errorMessage?: string;
   model: string;
   promptFilePath: string;

@@ -25,7 +25,7 @@ const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padSt
 const hash = async data => hex(await crypto.subtle.digest('SHA-256', encode(data)));
 const busyImages = new Set();
 
-// Only the exact scene from a completed, authenticated vocabulary lesson may be rendered.
+// Only a fully specified scene from an authenticated vocabulary lesson may be rendered.
 // No lesson or provider credential needs to be stored with the image.
 async function proof(user, key, data) {
   const secret = await crypto.subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -53,15 +53,13 @@ const failure = status => ({
 
 async function generateImage(options, scene, key, model, transport, signal, ids) {
   const headers = { authorization: 'Bearer ' + key };
-  const access = await transport(openAIBase + '/models/' + options.LEARN_IMAGE_MODEL,
-    { headers, signal, redirect: 'manual' });
-  await access.body?.cancel();
-  if (!access.ok) throw new Error(String(access.status));
+  // Generation itself verifies model access and GIF entitlement in one request.
   const body = memoryGifRequest(model, memoryGifPrompt(scene), {
     model: options.LEARN_IMAGE_MODEL, quality: options.LEARN_IMAGE_QUALITY,
     size: options.LEARN_IMAGE_SIZE, complexity: options.LEARN_IMAGE_COMPLEXITY,
     frame_count: Number(options.LEARN_IMAGE_FRAMES), frame_duration_ms: Number(options.LEARN_IMAGE_FRAME_MS),
   });
+  const started = performance.now();
   const res = await transport(openAIBase + '/responses', {
     method: 'POST', signal, redirect: 'manual', headers: { ...headers, 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -70,6 +68,7 @@ async function generateImage(options, scene, key, model, transport, signal, ids)
   if (!res.ok) { await res.body?.cancel(); throw new Error(String(res.status)); }
   if (Number(res.headers.get('content-length')) > 46 * 1024 * 1024) throw new Error('invalid');
   const response = await res.json();
+  ids.providerRoundTripMs = Math.round(performance.now() - started);
   recordProviderIds(ids, undefined, response?.id, key);
   const encoded = memoryGifResult(response);
   if (!encoded) throw new Error('invalid');
@@ -84,6 +83,7 @@ async function generateImage(options, scene, key, model, transport, signal, ids)
 }
 
 export async function renderWordImage({ user, key, model, settings, ticket, store, transport, signal }) {
+  const started = performance.now();
   const options = imageSettings(settings);
   if (options.LEARN_IMAGE_ENABLED === 'off') return { phase: 'off', message: 'Memory GIFs are switched off in Settings.' };
   const data = ticket?.data;
@@ -103,7 +103,7 @@ export async function renderWordImage({ user, key, model, settings, ticket, stor
     if (!cached) {
       try { await store.put(id, bytes, preview); } catch { throw new Error('storage'); }
     }
-    return { phase: 'complete', id, ...meta, ...ids };
+    return { phase: 'complete', id, ...meta, ...ids, cacheHit: !!cached, totalMs: Math.round(performance.now() - started) };
   } catch (error) {
     return { phase: 'error', ...ids, message: failure(signal.aborted ? 'timeout' : error.message) };
   } finally { busyImages.delete(id); }

@@ -72,8 +72,11 @@ export async function createWebService(env, transport = fetch) {
   });
 
   const stream = (req, reply, action) => {
-    if (active.has(req.subject) || active.size >= 32) return deny(reply, 429, 'Please wait for the current task.');
-    active.add(req.subject);
+    // One image may overlap its lesson; commands and duplicate text requests
+    // retain their existing per-user exclusion.
+    const slot = req.subject + (req.url === '/learn/images/run' ? ':image' : '');
+    if (active.has(slot) || active.size >= 32) return deny(reply, 429, 'Please wait for the current task.');
+    active.add(slot);
     const body = new PassThrough();
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(req.url === '/learn/images/run' ? 120000 : 60000)]);
@@ -92,7 +95,7 @@ export async function createWebService(env, transport = fetch) {
       catch { emit('failure', { message: 'Operation failed. Check your configuration and retry.' }); }
       finally {
         clearInterval(heartbeat);
-        active.delete(req.subject);
+        active.delete(slot);
         controller.abort();
         emit('done', {});
         body.end();

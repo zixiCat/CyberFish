@@ -102,7 +102,9 @@ export function hostedFixture() {
       kind: 'mnemonic', parts: [{ chunk: 'went', meaning: 'yesterday I went home' }], sense: 'past of go',
     };
     if (input === 'streaming' || input === 'take care of') {
-      const output = JSON.stringify(answer);
+      // Exercise the provider's requested sense-first field order in the UI.
+      const { kind, headword, simple, scene, ...rest } = answer;
+      const output = JSON.stringify({ kind, headword, simple, scene, ...rest });
       const split = output.indexOf('Just imagine') + 6;
       const frame = data => new TextEncoder().encode('data: ' + JSON.stringify(data) + '\n\n');
       let timer;

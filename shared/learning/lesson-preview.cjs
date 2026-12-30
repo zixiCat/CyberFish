@@ -6,7 +6,7 @@ const { readVerbForms } = require('./verb-forms.cjs');
 // completed top-level properties and the current display string/list. Never
 // repair or reuse this projection as the authoritative final lesson.
 function createLessonPreview(input, publish, secrets = []) {
-  let offset = 0, depth = 0, start = 0, quoted = false, escape = false, previous = '';
+  let offset = 0, depth = 0, start = 0, quoted = false, escape = false, previous = '', previousScene = '';
   const fields = Object.create(null);
   const keys = secrets.filter(Boolean);
   const english = value => typeof value === 'string' && value.length <= 4000 &&
@@ -63,7 +63,9 @@ function createLessonPreview(input, publish, secrets = []) {
       examples: word || kind === 'phrase' ? list(live.examples, 4) : [],
     };
     const snapshot = JSON.stringify(preview);
-    if (snapshot === previous || /\p{Script=Han}/u.test(snapshot)) return;
+    const scene = readMemoryScene(fields, keys);
+    const sceneKey = JSON.stringify(scene) || '';
+    if ((snapshot === previous && sceneKey === previousScene) || /\p{Script=Han}/u.test(snapshot)) return;
     // Withhold even a split credential echoed at the end of a growing field.
     const growing = quoted && live[current.split('"')[1]];
     const tail = Array.isArray(growing) ? growing.at(-1) : growing;
@@ -74,9 +76,26 @@ function createLessonPreview(input, publish, secrets = []) {
         if (tail[i] === key[0] && key.startsWith(tail.slice(i))) return;
       }
     }
+    // Only committed top-level fields can authorize an image. Display strings
+    // above may still be growing, so they must never select a meaning or scene.
+    previousScene = sceneKey;
     previous = snapshot;
-    publish(snapshot);
+    publish(snapshot, scene);
   };
 }
 
-module.exports = { createLessonPreview };
+function readMemoryScene(fields, secrets = []) {
+  if (!fields || !['word', 'phrase'].includes(fields.kind)) return;
+  const names = ['headword', 'simple', 'scene'];
+  if (!names.every(name => typeof fields[name] === 'string' && fields[name].trim() && fields[name].length <= 4000)) return;
+  const scene = Object.fromEntries(['kind', ...names].map(name => [name, fields[name]]));
+  const text = JSON.stringify(scene);
+  if (/\p{Script=Han}/u.test(text) || secrets.some(key => key && text.includes(key))) return;
+  return scene;
+}
+
+function sameMemoryScene(a, b) {
+  return !!a && !!b && ['kind', 'headword', 'simple', 'scene'].every(key => a[key] === b[key]);
+}
+
+module.exports = { createLessonPreview, readMemoryScene, sameMemoryScene };

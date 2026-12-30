@@ -10,8 +10,8 @@ import { copyValue, useResultCopy } from './use-result-copy';
 import { useSpeechPlayback } from '../speech/use-speech-playback';
 import { SpeechPlaybackButton } from '../speech/speech-playback-button';
 
-interface LearnResultProps { result: LearningResult | LessonPreview; entryId: string; input: string }
-export function LearnResult({ result, entryId, input }: LearnResultProps) {
+interface LearnResultProps { result: LearningResult | LessonPreview; entryId: string; input: string; imageReady?: boolean }
+export function LearnResult({ result, entryId, input, imageReady }: LearnResultProps) {
   const [{ revealed }, setState] = useSetState({ revealed: false });
   const chineseId = useId();
   const [feedback, holder] = message.useMessage();
@@ -93,7 +93,7 @@ export function LearnResult({ result, entryId, input }: LearnResultProps) {
           {row('Meaning', result.chinese.meaning)}{row('Explanation', result.chinese.explanation)}
         </section>}</div>
       </div>}
-      {complete && vocabulary && <MemoryGif entryId={entryId} word={result.headword} />}
+      {(complete || imageReady) && vocabulary && <MemoryGif entryId={entryId} word={result.headword} />}
     </article>
   );
 }

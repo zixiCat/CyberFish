@@ -5,12 +5,13 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { FastifyInstance } from 'fastify';
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import { loopingGif } from '../../../../../shared/learning/gif-loop.cjs';
+import { readMemoryScene, sameMemoryScene } from '../../../../../shared/learning/lesson-preview.cjs';
 import { readSelectionAssistantConfig } from '../automation/selection-assistant/config';
 import { closeSseStream, openSseStream, writeSseEvent } from '../services/commands/sse';
 import { isLocalRequest } from '../services/local-request';
 import { imageDefaults, readLearningImageOptions } from '../services/learning/image-options';
 import { parseLearningResult } from '../services/learning/learning-result';
-import { checkImageAccess, generateMemoryGif } from '../services/learning/image-provider';
+import { generateMemoryGif } from '../services/learning/image-provider';
 import { createLearningImageJobs } from '../services/learning/image-jobs';
 
 export default async function (fastify: FastifyInstance) {
@@ -23,7 +24,6 @@ export default async function (fastify: FastifyInstance) {
   const token = randomBytes(32).toString('hex');
   const jobs = createLearningImageJobs(path.resolve(process.env.SCRIPTS_ROOT || '.', 'tmp/learning-gifs'),
     (settings, result, signal, ids) => generateMemoryGif(config, settings, result, signal, ids));
-  let access: ReturnType<typeof checkImageAccess> | undefined;
   const local = async (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
     if (!isLocalRequest(request)) return reply.code(403).send({ message: 'Memory GIFs are available only inside the local app.' });
   };
@@ -32,10 +32,13 @@ export default async function (fastify: FastifyInstance) {
     schema: { querystring: Type.Object({ retry: Type.Optional(Type.Literal('1')) }), response: { 200: Type.Object({ available: Type.Boolean(), message: Type.String(), model: Type.String(), writeToken: Type.String() }) } },
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    if (request.query.retry) access = undefined;
     if (!options) return { available: false, message: settingsError, model: process.env.LEARN_IMAGE_MODEL || imageDefaults.LEARN_IMAGE_MODEL, writeToken: token };
-    access ??= checkImageAccess(config, options);
-    return { ...await access, model: options.model, writeToken: token };
+    // Avoid a serial model-list request before the cache lookup or generation.
+    // The generation response verifies actual GIF entitlement.
+    return { available: options.enabled && !!config.apiKey,
+      message: !options.enabled ? 'Memory GIFs are switched off in Settings.' : !config.apiKey
+        ? 'Set up the shared API connection in Settings.' : 'GIF access is checked when generating.',
+      model: options.model, writeToken: token };
   });
   routes.post('/learn/images/run', {
     onRequest: local, bodyLimit: 4096,
@@ -45,16 +48,23 @@ export default async function (fastify: FastifyInstance) {
     if (!options) return reply.serviceUnavailable(settingsError);
     if (!options.enabled || !config.apiKey) return reply.serviceUnavailable('Memory GIFs need an enabled image model and a configured API connection in Settings.');
     const entry = fastify.selectionAssistant.getSnapshot().entry;
-    if (!entry || entry.id !== request.body.entryId || entry.status !== 'complete') return reply.conflict('This learning result has changed. Use the current result.');
+    if (!entry || entry.id !== request.body.entryId || !['streaming', 'complete'].includes(entry.status)) return reply.conflict('This learning result has changed. Use the current result.');
     let result;
-    try { result = parseLearningResult(entry.outputText, entry.inputText); }
+    try { result = entry.status === 'streaming' ? readMemoryScene(entry.imageScene, [config.apiKey]) : parseLearningResult(entry.outputText, entry.inputText); }
     catch { return reply.badRequest('Run Learn again to create a structured learning result.'); }
-    if (result.kind !== 'word' && result.kind !== 'phrase') return reply.badRequest('Memory GIFs are generated for words and phrases.');
+    if (!result || (result.kind !== 'word' && result.kind !== 'phrase')) return reply.badRequest('Memory GIFs need a complete word or phrase meaning and scene.');
     let job;
     try { job = jobs.start(options, result, config.baseUrl, request.body.retry); }
     catch (error) { return reply.tooManyRequests((error as Error).message); }
+    if (entry.status === 'streaming') {
+      const unsubscribe = fastify.selectionAssistant.subscribe(next => {
+        if (next.id !== entry.id || !['streaming', 'complete'].includes(next.status) || !sameMemoryScene(result, next.imageScene)) job.cancel();
+      });
+      void job.completion.finally(unsubscribe);
+    }
     openSseStream(reply);
-    writeSseEvent(reply, 'state', job.state);
+    writeSseEvent(reply, 'state', job.state.phase === 'complete'
+      ? { ...job.state, cacheHit: true, totalMs: 0, providerRoundTripMs: undefined } : job.state);
     const heartbeat = setInterval(() => { if (!reply.raw.destroyed) reply.raw.write(': generating\n\n'); }, 15_000);
     reply.raw.once('close', () => clearInterval(heartbeat));
     try {
